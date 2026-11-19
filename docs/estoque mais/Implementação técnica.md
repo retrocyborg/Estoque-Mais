@@ -10,6 +10,14 @@ produto: Estoque Mais
 
 Esta nota registra a stack tecnológica atualmente escolhida e as decisões técnicas necessárias para transformar o [[Estoque Mais - visão geral]] em um WMS mobile para pequenos e médios operadores logísticos. As decisões abaixo são uma base de implementação, não uma comprovação de arquitetura pronta. As definições canônicas de produto e implantação estão em [[Decisões vigentes]].
 
+## Estado verificado do repositório
+
+O código presente ainda não implementa a stack definida nesta nota. A interface em `app_src/assets/index.html` é um protótipo monolítico HTML/CSS/JavaScript, servido pelo navegador e empacotado em uma casca Android. A seleção de perfil é simulada; não há autenticação ou autorização no servidor. O estado de demonstração fica no `localStorage` do navegador. Não há API Node.js, aplicativo React Native ou persistência MySQL integrada.
+
+`bd_01.sql` contém somente um schema legado com a tabela `produtos`; não representa o modelo lógico aprovado nem fornece trilha de movimentos, reservas, escopo por depositante, concorrência ou idempotência. Os dados e ações apresentados pela interface são demonstrações, não evidência de implementação dos requisitos. O protótipo não deve receber dados reais ou ser usado para operar estoque.
+
+Esta distinção é obrigatória nos documentos e na interface: **decidido** descreve o alvo aprovado; **implementado** exige código correspondente; **verificado** exige evidência de validação; itens propostos e ainda sem evidência permanecem pendentes ou `A validar`.
+
 ## Decisões vigentes
 
 - **Produto:** WMS mobile-first; React Native integra o núcleo da execução.
@@ -54,6 +62,8 @@ O domínio deve mapear os status do provedor para estados fiscais internos, pres
 - estratégia de validação, tratamento de erros e versionamento;
 - ORM ou query builder;
 - filas e processamento assíncrono, se necessários.
+
+Framework de API, padrão concreto, biblioteca de validação, ORM/query builder e mecanismo de migrações não estão escolhidos nesta nota. A implementação deve aguardar sua decisão ou registrar a escolha como proposta, sem apresentá-la como decisão aprovada.
 
 ### Aplicativo mobile
 
@@ -107,10 +117,12 @@ A escolha de React Native, Node.js e MySQL não define, sozinha, segurança, esc
 
 ## Próximas validações
 
-- desenhar o modelo inicial de dados de estoque;
-- escolher framework e ORM do Node.js;
-- definir contrato mínimo da API;
-- prototipar um fluxo mobile completo de recebimento;
-- testar uma movimentação concorrente no MySQL;
-- definir autenticação, perfis e isolamento de dados;
-- executar um piloto técnico com dispositivos e conectividade representativos.
+1. Fechar as decisões técnicas pendentes de API, persistência, autenticação e migrações, mantendo a arquitetura aprovada React Native + Node.js + MySQL.
+2. Derivar esquema físico e migrações do modelo lógico aprovado, começando por empresa, usuário/perfil/permissão, depositante, cliente, armazém/endereço, produto/lote/série, posição/saldo, reserva, bloqueio, movimento e auditoria. Revisar chaves, índices, tipos e estratégia concorrente antes de tratar o esquema como definitivo.
+3. Implementar autenticação e autorização no servidor com negação por padrão e escopo por depositante; remover a seleção livre de perfil como mecanismo de acesso.
+4. Implementar transação de movimento e projeção de saldo, saldo não negativo, disponibilidade calculada e idempotência. Verificar concorrência e reenvio antes de habilitar qualquer operação real.
+5. Entregar fatias verticais, nesta ordem: recebimento com divergência; putaway/movimentação; reserva e picking; conferência, aval autorizado e evidenciado; expedição integral com baixa única; inventário/recontagem/ajuste; bloqueios, devoluções e relatórios.
+6. Implementar instalação local, cópia diária em armazenamento separado, ensaio de restauração e importação controlada de cadastros/saldo de abertura antes de qualquer piloto com saldo real.
+7. Fazer a prova técnica de consulta de CT-e emitido somente conforme o escopo aprovado, separada do aval operacional e da baixa física.
+
+Cada fatia deve ligar requisito, regra, autorização, evento de auditoria, cenário de validação e evidência. Até essa evidência existir, o requisito permanece não verificado; builds e telas de demonstração não provam conformidade.

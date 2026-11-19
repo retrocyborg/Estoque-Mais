@@ -3,8 +3,12 @@ build/
 *.apk
 *.idsig
 
-# Keystores (podem ser ignorados ou mantidos para desenvolvimento local)
-# estoquemais-release.keystore
+# Signing material and local secrets
+*.keystore
+*.jks
+.env
+.env.*
+!.env.example
 
 # macOS
 .DS_Store

@@ -2,7 +2,8 @@
 set -e
 
 # ==============================================================================
-# Script de Configuração do Banco de Dados - Estoque Mais (MySQL)
+# Script legado de demonstração - Estoque Mais (MySQL).
+# bd_01.sql não representa o modelo WMS aprovado; não executar em produção.
 # ==============================================================================
 
 DB_HOST="${DB_HOST:-localhost}"

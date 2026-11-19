@@ -8,10 +8,11 @@ set -e
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_SRC="${PROJECT_DIR}/app_src"
 BUILD_DIR="${PROJECT_DIR}/build"
-KEYSTORE="${PROJECT_DIR}/estoquemais-release.keystore"
-KEY_ALIAS="estoquemais"
-KEY_PASS="estoquemais123"
-BUILD_TOOLS="/Users/nandafrancodemedeiros/Library/Android/sdk/build-tools/35.0.0"
+KEYSTORE="${ESTOQUEMAIS_KEYSTORE:-}"
+KEY_ALIAS="${ESTOQUEMAIS_KEY_ALIAS:-}"
+KEYSTORE_PASS="${ESTOQUEMAIS_KEYSTORE_PASSWORD:-}"
+KEY_PASS="${ESTOQUEMAIS_KEY_PASSWORD:-}"
+BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-}"
 
 VERSION="0.5"
 APK_NAME="EstoqueMais-beta-${VERSION}.apk"
@@ -20,6 +21,22 @@ FINAL_APK="${PROJECT_DIR}/${APK_NAME}"
 DOWNLOADS_APK="${HOME}/Downloads/${APK_NAME}"
 
 echo "==> Iniciando Build do Estoque Mais (Beta ${VERSION})..."
+
+if [[ -z "${KEYSTORE}" || -z "${KEY_ALIAS}" || -z "${KEYSTORE_PASS}" || -z "${KEY_PASS}" ]]; then
+  echo "ERRO: configure as variáveis locais ESTOQUEMAIS_KEYSTORE, ESTOQUEMAIS_KEY_ALIAS, ESTOQUEMAIS_KEYSTORE_PASSWORD e ESTOQUEMAIS_KEY_PASSWORD." >&2
+  exit 1
+fi
+
+if [[ ! -f "${KEYSTORE}" ]]; then
+  echo "ERRO: keystore não encontrado no caminho configurado em ESTOQUEMAIS_KEYSTORE." >&2
+  exit 1
+fi
+
+if [[ -z "${BUILD_TOOLS}" || ! -x "${BUILD_TOOLS}/zipalign" || ! -x "${BUILD_TOOLS}/apksigner" ]]; then
+  echo "ERRO: Android Build Tools não encontrados. Configure ANDROID_BUILD_TOOLS com a pasta validada do SDK." >&2
+  exit 1
+fi
+
 mkdir -p "${BUILD_DIR}"
 rm -f "${UNALIGNED_APK}" "${FINAL_APK}"
 
@@ -35,9 +52,9 @@ echo "==> [2/4] Alinhando APK com zipalign (4 bytes)..."
 echo "==> [3/4] Assinando APK com apksigner..."
 "${BUILD_TOOLS}/apksigner" sign \
   --ks "${KEYSTORE}" \
-  --ks-pass "pass:${KEY_PASS}" \
+  --ks-pass "env:ESTOQUEMAIS_KEYSTORE_PASSWORD" \
   --ks-key-alias "${KEY_ALIAS}" \
-  --key-pass "pass:${KEY_PASS}" \
+  --key-pass "env:ESTOQUEMAIS_KEY_PASSWORD" \
   "${FINAL_APK}"
 
 # 4. Verificar assinatura

@@ -788,7 +788,8 @@
       var h = '<div class="top" style="padding-bottom:28px">'
         + '<div class="top-inner">'
         + '<div class="logo">' + LOGO_SVG + 'Estoque Mais</div>'
-        + '<div class="tag">WMS Mobile & Desktop · Beta 0.5</div>'
+        + '<div class="tag">Protótipo demonstrativo</div>'
+        + '<div role="status" style="margin-top:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.12);font-size:13px">Dados locais de demonstração. Não usar para operar estoque real.</div>'
         + '<h1>Selecione seu Perfil</h1>'
         + '<div class="ctx">Acesse com qualquer um dos 5 perfis previstos no modelo WMS.</div>'
         + '</div></div>'
@@ -860,7 +861,8 @@
         + '    <button class="lk" onclick="login()">Trocar perfil</button>'
         + '  </div>'
         + '</div>'
-        + '<div class="tag">' + PERFIS[S.perfil].n + ' · Beta 0.5 (Desktop & Mobile)</div>'
+        + '<div class="tag">Protótipo demonstrativo · ' + PERFIS[S.perfil].n + '</div>'
+        + '<div role="status" style="margin-top:12px;padding:10px 12px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(255,255,255,.12);font-size:13px">Dados locais de demonstração. Não usar para operar estoque real.</div>'
         + '<h1>' + titulo + '</h1>'
         + ctx
         + desktopNavHtml

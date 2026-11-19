@@ -1,58 +1,43 @@
-# Estoque Mais (WMS Mobile-First & Desktop)
+# Estoque Mais
 
-Projeto Estoque Mais — WMS multiplataforma desenhado para pequenos e médios operadores logísticos (3PLs). Funciona tanto em dispositivos móveis Android (via APK nativo) quanto em computadores (Web / Desktop PWA).
+O Estoque Mais está em descoberta e validação. O produto definido é um WMS mobile-first para pequenos e médios operadores logísticos (3PLs), com implantação inicial no ambiente do cliente. Mercado, ROI, adoção e disposição a pagar ainda são hipóteses, conforme a documentação de produto em [`docs/estoque mais`](docs/estoque%20mais/README.md).
 
----
+## Estado deste repositório
 
-## 💻 Como Rodar no Computador (Desktop / Web)
+O código atual é um **protótipo demonstrativo em HTML, CSS e JavaScript**, servido como página web/PWA e empacotado em uma casca Android. Ele não é a arquitetura aprovada para o MVP e não deve ser usado para controlar estoque real.
 
-Na branch `feature/desktop`, você pode rodar o sistema diretamente no computador (Mac, Windows ou Linux) sem precisar de emulador Android:
+- A seleção de perfil é uma demonstração, não autenticação nem autorização.
+- Os dados são exemplos mantidos no `localStorage` do navegador e não são compartilhados entre usuários ou dispositivos.
+- As ações simulam telas e registros; não implementam os fluxos transacionais, trilha imutável ou controles de estoque definidos nos requisitos.
+- `bd_01.sql` é um schema legado de demonstração, não o modelo lógico aprovado nem um banco de produção.
+- A arquitetura aprovada para o produto é React Native, Node.js e MySQL. Esses componentes ainda não estão implementados neste repositório.
 
-### Opção 1: Via Script Bash
-```bash
-./scripts/run_desktop.sh
-```
-O script iniciará um servidor local e abrirá automaticamente o app no navegador padrão em `http://localhost:3000`.
+Não use dados pessoais, credenciais, dados de clientes ou saldos reais neste protótipo.
 
-### Opção 2: Via npm
-```bash
-npm run desktop
-# ou
-npm start
-```
+## Executar o protótipo
 
-### 💡 Instalação como Aplicativo de Desktop (PWA)
-Ao abrir no Google Chrome, Microsoft Edge, Brave ou Safari, clique no ícone **Instalar** na barra de endereços para criar um atalho e rodar o Estoque Mais em uma janela independente de aplicativo de desktop.
+É possível servir `app_src/assets` localmente com Python 3:
 
----
-
-## 📱 Como Gerar o APK para Android
-
-Para empacotar, alinhar e assinar o APK para celulares ou coletores Android:
-
-```bash
-./scripts/build_apk.sh
-# ou via npm:
-npm run build:apk
+```powershell
+python -m http.server 3000 --directory app_src/assets
 ```
 
-O arquivo gerado é:
-* `EstoqueMais-beta-0.5.apk` (na raiz do repositório e na pasta `~/Downloads`)
+Abra `http://localhost:3000`. O script legado `scripts/run_desktop.sh` também inicia um servidor, mas requer Bash e Python 3 ou `npx`. A interface pode ser instalada como PWA para demonstração; isso não a torna um sistema operacional confiável nem habilita operações offline.
 
----
+## Arquitetura aprovada e próximos passos
 
-## 👥 5 Perfis de Usuário Integrados
+O alvo é um aplicativo React Native que chama uma API Node.js. A API será responsável por autenticação, autorização por perfil e depositante, regras de domínio, transações e auditoria; MySQL persistirá os dados. Operações de estoque dependerão de conexão e serão idempotentes. O MVP terá implantação local reproduzível; não há promessa de SaaS.
 
-1. **Administrador:** Gestão de usuários (com auditoria em tempo real), catálogo de produtos baseado em `bd_01.sql`, armazéns e visão geral.
-2. **Supervisor:** Fila de aprovações com a **regra dos dois olhares** (bloqueio para aprovar a própria solicitação) e distribuição de tarefas para a equipe.
-3. **Operador:** Painel do turno, execução de tarefas (Receber, Picking, Armazenar, Expedir), simulador de leitor ótico/QR de código de barras e movimentação física de estoques.
-4. **Conferente:** Apontamento de divergências físicas e registro formal do **aval do cliente** com comprovação documental.
-5. **Auditor:** Acesso somente leitura com a fórmula canônica do WMS:
-   $$\text{Disponível} = \text{Físico} - \text{Reservado} - \text{Bloqueado}$$
+Framework da API, ORM/query builder, contrato/versionamento, autenticação e estratégia de migrações físicas ainda precisam ser definidos. A implementação deve seguir [Decisões vigentes](docs/estoque%20mais/Decis%C3%B5es%20vigentes.md) e [Requisitos](docs/estoque%20mais/Requisitos.md), sem declarar requisitos como implementados antes de haver evidência.
 
----
+## Segurança do APK
 
-## 🗄️ Banco de Dados
+O script de assinatura exige configuração local de keystore e credenciais por variáveis de ambiente. Não versione keystores nem credenciais. O keystore que já esteve no histórico deste repositório deve ser considerado exposto e substituído antes de distribuir uma versão assinada; retirar um arquivo do checkout atual não apaga cópias do histórico remoto.
 
-* **Arquivo de Schema:** `bd_01.sql` (tabela de produtos, custos, preços e saldos).
-* **Script de Execução:** `./scripts/setup_db.sh` (ou `npm run setup:db`)
+## Estrutura
+
+- `app_src/assets/`: protótipo web/PWA atual.
+- `app_src/`: arquivos legados da casca Android.
+- `scripts/`: scripts legados de execução web, empacotamento Android e schema de demonstração.
+- `bd_01.sql`: schema legado de demonstração.
+- `docs/estoque mais/`: decisões de produto, requisitos, modelo conceitual/lógico e proposta técnica.

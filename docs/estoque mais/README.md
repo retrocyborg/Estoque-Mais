@@ -4,6 +4,8 @@
 
 O Estoque Mais está em descoberta e validação. O produto pretendido é um WMS mobile-first para pequenos e médios 3PLs; adequação ao mercado, ROI, adoção e disposição a pagar ainda não foram comprovados.
 
+O código deste repositório ainda é um protótipo demonstrativo em HTML/CSS/JavaScript, com estado local no navegador. Não implementa autenticação ou autorização efetivas, API, regras transacionais de estoque nem a stack React Native, Node.js e MySQL. Não usar para controlar estoque real. O README da raiz descreve esse estado técnico; [[Implementação técnica]] distingue estado observado e arquitetura-alvo.
+
 ## Fonte de verdade
 
 1. [[Decisões vigentes]] — decisões aprovadas de produto e operação.

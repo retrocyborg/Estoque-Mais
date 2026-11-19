@@ -1,7 +1,7 @@
 {
   "name": "estoque-mais",
   "version": "0.5.0",
-  "description": "Sistema WMS Mobile-First e Desktop para Pequenos e Médios Operadores Logísticos",
+  "description": "Protótipo demonstrativo do Estoque Mais; não operar estoque real",
   "main": "app_src/assets/index.html",
   "scripts": {
     "start": "bash scripts/run_desktop.sh",
