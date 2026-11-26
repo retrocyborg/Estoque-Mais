@@ -661,8 +661,8 @@
     // --- ICONES & MARCA ---
     var LOGO_SVG = '<svg width="26" height="26" viewBox="0 0 100 100"><polygon points="50,8 88,29 50,50 12,29" fill="#E0732B"/><polygon points="12,29 50,50 50,92 12,71" fill="#0B2D39" stroke="#3B6877" stroke-width="2"/><polygon points="88,29 50,50 50,92 88,71" fill="#1B6A82"/></svg>';
     var PERFIS = {
-      admin: { n: 'Administrador', sub: 'Empresa · Cadastros, Usuários e Auditoria', abas: ['inicio', 'produtos', 'usuarios', 'auditoria'] },
-      sup:   { n: 'Supervisor', sub: 'Aprovações, Tarefas e Governança WMS', abas: ['inicio', 'aprovacoes', 'tarefas', 'auditoria'] },
+      admin: { n: 'Administrador', sub: 'Empresa · Cadastros, Usuários e Auditoria', abas: ['inicio', 'produtos', 'armazens', 'usuarios', 'auditoria'] },
+      sup:   { n: 'Supervisor', sub: 'Aprovações, Tarefas e Governança WMS', abas: ['inicio', 'aprovacoes', 'tarefas', 'inventario', 'devolucoes', 'auditoria'] },
       op:    { n: 'Operador', sub: 'Recebimento, Picking, Movimentação e Chão de Fábrica', abas: ['inicio', 'tarefas', 'movimentar', 'produtos'] },
       conf:  { n: 'Conferente', sub: 'Conferência de Carga, Divergências e Aval do Cliente', abas: ['inicio', 'conferencia', 'avais', 'auditoria'] },
       aud:   { n: 'Auditor', sub: 'Somente Leitura · Análise de Estoque e Trilha Completa', abas: ['inicio', 'estoque', 'auditoria'] }
@@ -688,6 +688,12 @@
         { id: 7, nome: 'Palete PBR Madeira', marca: 'PalletSul', preco_custo: 48.00, preco_venda: 75.00, q: 140, min: 50, u: 'UN', peso_kg: 22.000, ativo: true, loc: 'DOCA-01' }
       ],
 
+      // Estrutura demonstrativa de armazéns e endereços; não representa saldo operacional.
+      armazens: [
+        { id: 1, nome: 'Armazém Betim', enderecos: ['A-01-01', 'A-01-02', 'B-02-01', 'DOCA-01'] },
+        { id: 2, nome: 'Armazém Contagem', enderecos: ['A-02-03', 'C-01-04'] }
+      ],
+
       // Usuários do Sistema
       users: [
         { id: 1, n: 'Ana (Supervisora)', p: 'Supervisor', a: true },
@@ -710,8 +716,12 @@
         { id: 1, t: 'Receber RC-103 · 6 paletes', o: null, tipo: 'Recebimento', status: 'Aberto' },
         { id: 2, t: 'Separar pedido PD-311 · 14 itens', o: null, tipo: 'Picking', status: 'Aberto' },
         { id: 3, t: 'Armazenar RC-102 · endereço A-02-03', o: 'Bruno', tipo: 'Armazenagem', status: 'Em andamento' },
-        { id: 4, t: 'Expedição Pedido PD-310 · 8 caixas', o: 'Bruno', tipo: 'Expedição', status: 'Aberto' }
+        { id: 4, t: 'Expedição Pedido PD-310 · 8 caixas', o: 'Bruno', tipo: 'Expedição', status: 'Aberto' },
+        { id: 5, t: 'Separar pedido PD-310 · 8 caixas', o: null, tipo: 'Picking', status: 'Aberto' }
       ],
+
+      inventarios: [],
+      devolucoes: [],
 
       // Avais de Clientes Registrados
       avais: [
@@ -743,6 +753,10 @@
     } catch(e) {
       S = JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
+    if (!Array.isArray(S.armazens)) S.armazens = JSON.parse(JSON.stringify(DEFAULT_STATE.armazens));
+    S.armazens.forEach(function(a) { if (!Array.isArray(a.enderecos)) a.enderecos = []; });
+    if (!Array.isArray(S.inventarios)) S.inventarios = [];
+    if (!Array.isArray(S.devolucoes)) S.devolucoes = [];
     function saveState() {
       try {
         localStorage.setItem('ESTOQUE_MAIS_STATE_V5', JSON.stringify(S));
@@ -761,6 +775,11 @@
 
     // --- UTILITÁRIOS ---
     function $(html) { document.getElementById('app').innerHTML = html; }
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    }
     function toast(txt) {
       var t = document.getElementById('t');
       t.textContent = txt;
@@ -836,10 +855,13 @@
       var labels = {
         inicio: 'Início / Painel',
         produtos: 'Produtos & Estoque',
+        armazens: 'Armazéns & Endereços',
         usuarios: 'Usuários & Perfis',
         auditoria: 'Trilha de Auditoria',
         aprovacoes: 'Aprovações Pendentes',
         tarefas: 'Fila de Tarefas',
+        inventario: 'Inventário & Ajustes',
+        devolucoes: 'Devoluções',
         movimentar: 'Mover / Leitor Ótico',
         conferencia: 'Conferência & Divergências',
         avais: 'Avais de Clientes',
@@ -875,10 +897,13 @@
       var labels = {
         inicio: 'Início',
         produtos: 'Produtos',
+        armazens: 'Armazéns',
         usuarios: 'Usuários',
         auditoria: 'Auditoria',
         aprovacoes: 'Aprovações',
         tarefas: 'Tarefas',
+        inventario: 'Inventário',
+        devolucoes: 'Devoluções',
         movimentar: 'Mover/Ler',
         conferencia: 'Conferir',
         avais: 'Avais',
@@ -903,6 +928,70 @@
     }
 
     // --- TELAS POR PERFIL & ABAS ---
+
+    function renderArmazens() {
+      var options = S.armazens.map(function(a) {
+        return '<option value="' + a.id + '">' + escapeHtml(a.nome) + '</option>';
+      }).join('');
+      return '<div class="body">'
+        + '<div class="note" role="status">Cadastro demonstrativo salvo apenas neste navegador. Não altera estoque nem configura acesso operacional.</div>'
+        + '<div class="grid">'
+        + '  <form class="card frm" onsubmit="adicionarArmazem(event)" style="padding:14px">'
+        + '    <h2>Novo armazém</h2>'
+        + '    <label>Nome do armazém<input id="armazem_nome" maxlength="80" required placeholder="Ex.: Armazém Betim"></label>'
+        + '    <button class="btn o w" type="submit">Cadastrar armazém</button>'
+        + '  </form>'
+        + '  <form class="card frm" onsubmit="adicionarEndereco(event)" style="padding:14px">'
+        + '    <h2>Novo endereço</h2>'
+        + '    <label>Armazém<select id="endereco_armazem" required>' + options + '</select></label>'
+        + '    <label>Código do endereço<input id="endereco_codigo" maxlength="40" required placeholder="Ex.: A-03-01"></label>'
+        + '    <button class="btn w" type="submit"' + (S.armazens.length ? '' : ' disabled') + '>Cadastrar endereço</button>'
+        + '  </form>'
+        + '</div>'
+        + '<section aria-label="Armazéns cadastrados">'
+        + '<h2>Estrutura cadastrada <span>' + S.armazens.length + ' armazéns</span></h2>'
+        + cardLista(S.armazens, function(a) {
+            var enderecos = a.enderecos.length
+              ? a.enderecos.map(function(e) { return '<span class="bd info">' + escapeHtml(e) + '</span>'; }).join(' ')
+              : '<span class="empty-msg">Nenhum endereço cadastrado.</span>';
+            return '<div class="it" style="align-items:flex-start"><div class="d"><b>' + escapeHtml(a.nome) + '</b><span>' + a.enderecos.length + ' endereços</span><div style="margin-top:8px;line-height:2">' + enderecos + '</div></div></div>';
+          }, 'Nenhum armazém cadastrado.')
+        + '</section></div>';
+    }
+
+    function adicionarArmazem(event) {
+      event.preventDefault();
+      var campo = document.getElementById('armazem_nome');
+      var nome = campo.value.trim();
+      if (!nome) return toast('Informe o nome do armazém.');
+      if (S.armazens.some(function(a) { return a.nome.toLowerCase() === nome.toLowerCase(); })) {
+        campo.focus();
+        return toast('Já existe um armazém com esse nome.');
+      }
+      S.armazens.push({ id: Date.now(), nome: nome, enderecos: [] });
+      saveState();
+      auditLog('Protótipo: armazém demonstrativo cadastrado: ' + nome);
+      draw();
+      toast('Armazém salvo localmente.');
+    }
+
+    function adicionarEndereco(event) {
+      event.preventDefault();
+      var armazem = S.armazens.find(function(a) { return String(a.id) === document.getElementById('endereco_armazem').value; });
+      var campo = document.getElementById('endereco_codigo');
+      var codigo = campo.value.trim();
+      if (!armazem || !codigo) return toast('Selecione o armazém e informe o endereço.');
+      if (armazem.enderecos.some(function(e) { return e.toLowerCase() === codigo.toLowerCase(); })) {
+        campo.focus();
+        return toast('Esse endereço já existe neste armazém.');
+      }
+      armazem.enderecos.push(codigo);
+      armazem.enderecos.sort(function(a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); });
+      saveState();
+      auditLog('Protótipo: endereço demonstrativo ' + codigo + ' adicionado a ' + armazem.nome);
+      draw();
+      toast('Endereço salvo localmente.');
+    }
 
     // 1. TELA DE PRODUTOS (Com Tabela Responsiva para Desktop + Lista para Mobile)
     function renderTelaProdutos(isReadOnly) {
@@ -977,6 +1066,9 @@
       if (S.tab === 'produtos') {
         return renderHeader('Gestão de Produtos') + '<div class="body">' + renderTelaProdutos(false) + '</div>';
       }
+      if (S.tab === 'armazens') {
+        return renderHeader('Armazéns & Endereços') + renderArmazens();
+      }
       if (S.tab === 'usuarios') {
         return renderHeader('Usuários e Acessos')
           + '<div class="body">'
@@ -1013,7 +1105,7 @@
         + '<div class="grid">'
         + '  <button class="btn" onclick="setTab(\'produtos\')">Produtos & Estoque</button>'
         + '  <button class="btn" onclick="setTab(\'usuarios\')">Usuários & Perfis</button>'
-        + '  <button class="btn" onclick="abrirModalArmazens()">Armazéns & Endereços</button>'
+        + '  <button class="btn" onclick="setTab(\'armazens\')">Armazéns & Endereços</button>'
         + '  <button class="btn o" onclick="setTab(\'auditoria\')">Auditoria Completa</button>'
         + '</div>'
         + '<div><h2>Atividade recente</h2>'
@@ -1060,6 +1152,31 @@
           + '<button class="btn w" onclick="abrirModalNovaTarefa()">+ Criar Nova Tarefa</button>'
           + '</div>';
       }
+      if (S.tab === 'inventario') {
+        var pendentesAjuste = S.inventarios.filter(function(i) { return i.status === 'Aguardando aprovação'; }).length;
+        return renderHeader('Inventário & Ajustes')
+          + '<div class="body">'
+          + '<div class="note" role="status">Contagens e ajustes são demonstrativos. Divergências exigem recontagem; aprovação não altera saldo neste protótipo.</div>'
+          + '<button class="btn o w" onclick="abrirContagemInventario()">Iniciar contagem</button>'
+          + '<h2>Contagens <span>' + pendentesAjuste + ' aguardando aprovação</span></h2>'
+          + cardLista(S.inventarios, function(item) {
+              var historico = (item.contagens || []).map(function(q, idx) { return 'Contagem ' + (idx + 1) + ': ' + q + ' ' + item.unidade; }).join(' · ');
+              return '<div class="it"><div class="d"><b>' + escapeHtml(item.produto) + '</b><span>Sistema: ' + item.sistema + ' ' + escapeHtml(item.unidade) + ' · ' + historico + '</span><span class="bd ' + (item.status === 'Aguardando aprovação' ? 'a' : '') + '">' + escapeHtml(item.status) + '</span></div></div>';
+            }, 'Nenhuma contagem iniciada.')
+          + '</div>';
+      }
+      if (S.tab === 'devolucoes') {
+        return renderHeader('Devoluções & Inspeção')
+          + '<div class="body">'
+          + '<div class="note" role="status">Devoluções ficam indisponíveis até inspeção e aprovação. Este protótipo não registra entrada nem libera saldo.</div>'
+          + cardLista(S.devolucoes, function(item, idx) {
+              var acao = item.status === 'Aguardando inspeção'
+                ? '<button class="btn o sm" onclick="inspecionarDevolucao(' + idx + ')">Registrar inspeção</button>'
+                : '<span class="bd a">' + escapeHtml(item.status) + '</span>';
+              return '<div class="it"><div class="d"><b>' + escapeHtml(item.referencia) + ' · ' + escapeHtml(item.produto) + '</b><span>' + item.quantidade + ' ' + escapeHtml(item.unidade) + ' · Motivo: ' + escapeHtml(item.motivo) + '</span><span>' + escapeHtml(item.status) + '</span></div>' + acao + '</div>';
+            }, 'Nenhuma devolução registrada.')
+          + '</div>';
+      }
       if (S.tab === 'auditoria') {
         return renderHeader('Auditoria Operacional')
           + '<div class="body">'
@@ -1100,8 +1217,10 @@
           + cardLista(minhas, function(t, i) {
               var isDone = t.status === 'Concluída';
               return '<div class="it">'
-                + '<div class="d"><b>' + t.t + '</b><span class="bd ' + (isDone ? '' : 'a') + '">' + t.status + '</span></div>'
-                + (!isDone ? '<button class="btn ' + (t.status === 'Aberto' ? 'o' : '') + ' sm" onclick="avancarTarefa(' + t.id + ')">' + (t.status === 'Aberto' ? 'Iniciar' : 'Concluir') + '</button>' : '<span style="color:var(--success-text);font-weight:700">✓ Feita</span>')
+                + '<div class="d"><b>' + t.t + '</b><span class="bd ' + (isDone ? '' : 'a') + '">' + t.status + '</span>'
+                + (t.tipo === 'Recebimento' && t.recebimento ? '<span>Esperado: ' + t.recebimento.esperado + ' ' + t.recebimento.unidade + ' · Recebido: ' + t.recebimento.recebido + ' ' + t.recebimento.unidade + (t.recebimento.motivo ? ' · Divergência: ' + t.recebimento.motivo : '') + '</span>' : '')
+                + '</div>'
+                + (!isDone ? '<button class="btn ' + (t.status === 'Aberto' ? 'o' : '') + ' sm" onclick="' + (t.tipo === 'Recebimento' ? 'abrirConferenciaRecebimento(' + t.id + ')' : 'avancarTarefa(' + t.id + ')') + '">' + (t.tipo === 'Recebimento' ? (t.status === 'Aberto' ? 'Conferir recebimento' : 'Continuar conferência') : (t.status === 'Aberto' ? 'Iniciar' : 'Concluir')) + '</button>' : '<span style="color:var(--success-text);font-weight:700">✓ Feita</span>')
                 + '</div>';
             })
           + '</div>';
@@ -1115,6 +1234,7 @@
           + '  <button class="btn" style="min-height:60px" onclick="abrirModalMoverItem()">Mover Item / Palete</button>'
           + '  <button class="btn c" style="min-height:60px" onclick="abrirModalBloqueio()">Solicitar Bloqueio de Lote</button>'
           + '  <button class="btn c" style="min-height:60px" onclick="abrirModalOcorrencia()">Registrar Ocorrência</button>'
+          + '  <button class="btn c" style="min-height:60px" onclick="abrirSolicitacaoDevolucao()">Registrar Devolução</button>'
           + '</div>'
           + '<div class="card" style="padding:14px"><div class="note"><b>Dica de operação:</b> Utilize a leitura de código para validar endereços de origem e destino nas tarefas de picking e armazenagem.</div></div>'
           + '</div>';
@@ -1247,6 +1367,18 @@
 
     function aprovarSolicitacao(idx, isOk) {
       var item = S.aprov.splice(idx, 1)[0];
+      if (item.refType === 'inventario') {
+        var contagem = S.inventarios.find(function(i) { return i.id === item.ref; });
+        if (contagem) contagem.status = isOk ? 'Ajuste aprovado (sem baixa demonstrativa)' : 'Ajuste recusado';
+      }
+      if (item.refType === 'devolucao') {
+        var devolucao = S.devolucoes.find(function(d) { return d.id === item.ref; });
+        if (devolucao) devolucao.status = isOk ? 'Inspecionada · liberação aprovada' : 'Inspecionada · liberação recusada';
+      }
+      if (item.refType === 'recebimento') {
+        var recebimento = S.tarefas.find(function(t) { return t.id === item.ref; });
+        if (recebimento) recebimento.status = isOk ? 'Divergência revisada' : 'Divergência recusada';
+      }
       auditLog('Supervisor ' + (isOk ? 'aprovou' : 'recusou') + ': ' + item.t);
       toast(isOk ? 'Aprovado com sucesso!' : 'Solicitação recusada.');
       draw();
@@ -1266,6 +1398,11 @@
     function avancarTarefa(id) {
       var t = S.tarefas.find(function(item){ return item.id === id; });
       if (t) {
+        if (t.tipo === 'Picking') {
+          if (t.status === 'Aguardando conferência') return toast('Picking integral concluído; aguarde a conferência antes da expedição.');
+          return abrirPicking(id);
+        }
+        if (t.tipo === 'Expedição') return abrirExpedicao(id);
         if (t.status === 'Aberto' || t.status === 'Atribuída') {
           t.status = 'Em andamento';
           auditLog('Operador iniciou execução de: ' + t.t);
@@ -1277,6 +1414,225 @@
         }
         draw();
       }
+    }
+
+    function abrirContagemInventario() {
+      var options = S.produtos.map(function(p) { return '<option value="' + p.id + '">' + escapeHtml(p.nome) + ' · ' + p.q + ' ' + escapeHtml(p.u) + '</option>'; }).join('');
+      var html = '<div class="modal-backdrop" onclick="if(event.target===this)fecharModal()"><div class="modal-sheet frm">'
+        + '<div class="modal-head"><h3>Contagem de inventário</h3><button class="close-btn" onclick="fecharModal()">×</button></div>'
+        + '<div class="note">Registre a quantidade física observada. Divergência exige uma segunda contagem independente.</div>'
+        + '<label>Produto<select id="inv_prod">' + options + '</select></label>'
+        + '<label>Quantidade contada<input id="inv_qtd" type="number" min="0" step="any" inputmode="decimal" required></label>'
+        + '<button class="btn o w" onclick="registrarContagemInventario()">Registrar contagem</button>'
+        + '</div></div>';
+      document.getElementById('modal-container').innerHTML = html;
+    }
+
+    function registrarContagemInventario(recontagemId) {
+      var produtoId = recontagemId ? null : Number(document.getElementById('inv_prod').value);
+      var produto = recontagemId ? null : S.produtos.find(function(p) { return p.id === produtoId; });
+      var campo = document.getElementById('inv_qtd');
+      var quantidade = Number(campo.value);
+      if (!Number.isFinite(quantidade) || quantidade < 0) return toast('Informe uma quantidade válida.');
+      if (!recontagemId) {
+        var item = { id: Date.now(), produtoId: produto.id, produto: produto.nome, unidade: produto.u, sistema: produto.q, contagens: [quantidade], status: quantidade === produto.q ? 'Sem divergência' : 'Recontagem necessária' };
+        S.inventarios.unshift(item);
+        fecharModal();
+        auditLog('Protótipo: primeira contagem de inventário para ' + produto.nome + ': ' + quantidade + ' ' + produto.u);
+        draw();
+        if (quantidade !== produto.q) abrirRecontagemInventario(item.id);
+        else toast('Contagem registrada localmente; saldo não alterado.');
+        return;
+      }
+      var inventario = S.inventarios.find(function(i) { return i.id === recontagemId; });
+      if (!inventario) return fecharModal();
+      inventario.contagens.push(quantidade);
+      fecharModal();
+      if (quantidade !== inventario.contagens[0]) {
+        inventario.status = 'Aguardando aprovação';
+        S.aprov.unshift({ id: Date.now(), t: 'Ajuste de inventário · ' + inventario.produto, q: 'Sistema: ' + inventario.sistema + ' ' + inventario.unidade + ' · Contagens: ' + inventario.contagens.join(' e ') + ' · Solicitado por Operador Bruno', proprio: false, ref: inventario.id, refType: 'inventario' });
+        auditLog('Protótipo: divergência após recontagem encaminhada para aprovação: ' + inventario.produto);
+        toast('Divergência encaminhada ao supervisor; saldo não alterado.');
+      } else {
+        inventario.status = 'Sem divergência após recontagem';
+        auditLog('Protótipo: recontagem sem divergência para ' + inventario.produto);
+        toast('Recontagem registrada; saldo não alterado.');
+      }
+      draw();
+    }
+
+    function abrirRecontagemInventario(id) {
+      var item = S.inventarios.find(function(i) { return i.id === id; });
+      if (!item) return;
+      var html = '<div class="modal-backdrop" onclick="if(event.target===this)fecharModal()"><div class="modal-sheet frm">'
+        + '<div class="modal-head"><h3>Recontagem obrigatória</h3><button class="close-btn" onclick="fecharModal()">×</button></div>'
+        + '<div class="note">' + escapeHtml(item.produto) + ' · sistema: ' + item.sistema + ' ' + escapeHtml(item.unidade) + ' · primeira contagem: ' + item.contagens[0] + '</div>'
+        + '<label>Nova contagem<input id="inv_qtd" type="number" min="0" step="any" inputmode="decimal" required></label>'
+        + '<button class="btn o w" onclick="registrarContagemInventario(' + id + ')">Registrar recontagem</button>'
+        + '</div></div>';
+      document.getElementById('modal-container').innerHTML = html;
+    }
+
+    function abrirSolicitacaoDevolucao() {
+      var options = S.produtos.map(function(p) { return '<option value="' + p.id + '">' + escapeHtml(p.nome) + '</option>'; }).join('');
+      var html = '<div class="modal-backdrop" onclick="if(event.target===this)fecharModal()"><div class="modal-sheet frm">'
+        + '<div class="modal-head"><h3>Registrar devolução</h3><button class="close-btn" onclick="fecharModal()">×</button></div>'
+        + '<div class="note">A devolução fica indisponível até inspeção e decisão do supervisor. Nenhum saldo será alterado.</div>'
+        + '<label>Expedição de origem<input id="dev_ref" required placeholder="Ex.: EXP-310"></label>'
+        + '<label>Produto<select id="dev_prod">' + options + '</select></label>'
+        + '<label>Quantidade<input id="dev_qtd" type="number" min="0.01" step="any" required></label>'
+        + '<label>Motivo<select id="dev_motivo"><option>Avaria</option><option>Produto incorreto</option><option>Excesso</option><option>Outro</option></select></label>'
+        + '<button class="btn o w" onclick="salvarSolicitacaoDevolucao()">Registrar para inspeção</button>'
+        + '</div></div>';
+      document.getElementById('modal-container').innerHTML = html;
+    }
+
+    function salvarSolicitacaoDevolucao() {
+      var ref = document.getElementById('dev_ref').value.trim();
+      var produto = S.produtos.find(function(p) { return p.id === Number(document.getElementById('dev_prod').value); });
+      var quantidade = Number(document.getElementById('dev_qtd').value);
+      if (!ref || !produto || !Number.isFinite(quantidade) || quantidade <= 0) return toast('Preencha expedição, produto e quantidade válida.');
+      S.devolucoes.unshift({ id: Date.now(), referencia: ref, produto: produto.nome, quantidade: quantidade, unidade: produto.u, motivo: document.getElementById('dev_motivo').value, status: 'Aguardando inspeção' });
+      fecharModal();
+      auditLog('Protótipo: devolução registrada para inspeção (' + ref + ', ' + produto.nome + ')');
+      draw();
+      toast('Devolução registrada localmente e indisponível.');
+    }
+
+    function inspecionarDevolucao(idx) {
+      var item = S.devolucoes[idx];
+      if (!item || item.status !== 'Aguardando inspeção') return;
+      item.status = 'Aguardando aprovação da liberação';
+      S.aprov.unshift({ id: Date.now(), t: 'Liberação de devolução · ' + item.referencia, q: item.produto + ' · ' + item.quantidade + ' ' + item.unidade + ' · Motivo: ' + item.motivo + ' · Inspeção registrada por operador', proprio: false, ref: item.id, refType: 'devolucao' });
+      auditLog('Protótipo: inspeção da devolução ' + item.referencia + ' enviada ao supervisor');
+      draw();
+      toast('Inspeção registrada; liberação aguarda supervisor.');
+    }
+
+    function abrirExpedicao(id) {
+      var tarefa = S.tarefas.find(function(item) { return item.id === id; });
+      if (!tarefa) return;
+      if (tarefa.status === 'Concluída') return toast('Esta tarefa de expedição já foi concluída.');
+      var pedido = (tarefa.t.match(/PD-\d+/) || [])[0];
+      var picking = S.tarefas.find(function(item) { return item.tipo === 'Picking' && item.t.indexOf(pedido || '') >= 0; });
+      var aval = S.avais.find(function(item) { return item.ped === pedido && item.dec === 'Aprovado'; });
+      if (!picking || !picking.separacao || picking.separacao.separado !== picking.separacao.solicitada) {
+        return toast('Expedição bloqueada: conclua o picking integral do pedido.');
+      }
+      if (!aval) return toast('Expedição bloqueada: falta aval aprovado registrado para este pedido.');
+      var html = '<div class="modal-backdrop" onclick="if(event.target===this)fecharModal()"><div class="modal-sheet frm">'
+        + '<div class="modal-head"><h3>Concluir expedição integral</h3><button class="close-btn" onclick="fecharModal()">×</button></div>'
+        + '<div class="note">' + escapeHtml(tarefa.t) + '<br>Picking integral e aval aprovado encontrados. Esta confirmação é apenas demonstrativa e não baixa estoque.</div>'
+        + '<label><input id="exp_confirma" type="checkbox" style="width:auto"> Confirmo a conclusão física integral da expedição</label>'
+        + '<button class="btn o w" onclick="concluirExpedicao(' + id + ')">Registrar conclusão local</button>'
+        + '</div></div>';
+      document.getElementById('modal-container').innerHTML = html;
+    }
+
+    function concluirExpedicao(id) {
+      var confirma = document.getElementById('exp_confirma');
+      var tarefa = S.tarefas.find(function(item) { return item.id === id; });
+      if (!confirma || !confirma.checked) return toast('Confirme a conclusão física integral.');
+      if (!tarefa) return;
+      tarefa.status = 'Concluída';
+      fecharModal();
+      auditLog('Protótipo: conclusão integral demonstrativa de ' + tarefa.t + '; sem baixa física');
+      draw();
+      toast('Conclusão registrada localmente; nenhuma quantidade foi baixada.');
+    }
+
+    function abrirPicking(id) {
+      var tarefa = S.tarefas.find(function(item) { return item.id === id; });
+      if (!tarefa) return;
+      var referencia = (tarefa.t.match(/(\d+)\s+(?:itens|caixas)/i) || [])[1];
+      var total = tarefa.separacao ? tarefa.separacao.solicitada : (Number(referencia) || 14);
+      var separado = tarefa.separacao ? tarefa.separacao.separado : 0;
+      var html = '<div class="modal-backdrop" onclick="if(event.target===this)fecharModal()"><div class="modal-sheet frm">'
+        + '<div class="modal-head"><h3>Picking · ' + escapeHtml(tarefa.t) + '</h3><button class="close-btn" onclick="fecharModal()">×</button></div>'
+        + '<div class="note">Pedido deve ser separado integralmente. A separação não reduz estoque físico; expedição exige conferência e aval aplicável.</div>'
+        + '<label>Quantidade solicitada<input id="pick_total" type="number" value="' + total + '" readonly></label>'
+        + '<label>Quantidade separada<input id="pick_qtd" type="number" min="' + separado + '" max="' + total + '" step="any" value="' + separado + '" required></label>'
+        + '<button class="btn o w" onclick="salvarPicking(' + id + ')">Registrar separação</button>'
+        + '</div></div>';
+      document.getElementById('modal-container').innerHTML = html;
+    }
+
+    function salvarPicking(id) {
+      var tarefa = S.tarefas.find(function(item) { return item.id === id; });
+      if (!tarefa) return;
+      var total = Number(document.getElementById('pick_total').value);
+      var quantidade = Number(document.getElementById('pick_qtd').value);
+      var anterior = tarefa.separacao ? tarefa.separacao.separado : 0;
+      if (!Number.isFinite(quantidade) || quantidade < anterior || quantidade > total) return toast('Quantidade deve estar entre a já separada e o total solicitado.');
+      tarefa.separacao = { solicitada: total, separado: quantidade };
+      tarefa.status = quantidade === total ? 'Aguardando conferência' : 'Em andamento';
+      fecharModal();
+      auditLog('Protótipo: picking de ' + tarefa.t + ' atualizado para ' + quantidade + '/' + total + '; sem baixa física');
+      draw();
+      toast(quantidade === total ? 'Separação integral registrada; expedição ainda depende de conferência.' : 'Separação parcial salva localmente; continue o picking.');
+    }
+
+    function abrirConferenciaRecebimento(id) {
+      var tarefa = S.tarefas.find(function(item){ return item.id === id; });
+      if (!tarefa) return;
+      if (tarefa.status === 'Aguardando decisão do supervisor' || tarefa.status === 'Divergência revisada' || tarefa.status === 'Divergência recusada') {
+        return toast('Esta divergência já está aguardando ou recebeu decisão do supervisor.');
+      }
+      var registro = tarefa.recebimento || { esperado: 120, recebido: 120, unidade: 'un', motivo: '' };
+      var html = '<div class="modal-backdrop" onclick="if(event.target===this)fecharModal()">'
+        + '<div class="modal-sheet frm">'
+        + '  <div class="modal-head"><h3>Conferir recebimento</h3><button class="close-btn" onclick="fecharModal()">×</button></div>'
+        + '  <div class="note"><b>' + tarefa.t + '</b><br>Registro demonstrativo local. A conferência não confirma entrada nem altera saldo de estoque.</div>'
+        + '  <label>Produto<select id="rec_prod"><option>Fita adesiva 48mm · SKU-002</option><option>Parafuso sextavado M8 · SKU-001</option></select></label>'
+        + '  <label>Quantidade esperada<input type="number" value="' + registro.esperado + '" readonly aria-describedby="rec_hint"></label>'
+        + (tarefa.status === 'Recontagem necessária' ? '<div class="note">A primeira contagem registrou ' + registro.recebido + ' un. Faça uma nova contagem independente.</div>' : '')
+        + '  <label>Quantidade recebida<input id="rec_qtd" type="number" min="0" inputmode="numeric" value="' + registro.recebido + '" oninput="atualizarDivergenciaRecebimento(' + id + ')"></label>'
+        + '  <div id="rec_hint" class="bd info" role="status">' + (Number(registro.recebido) === Number(registro.esperado) ? 'Quantidades iguais' : 'Divergência de ' + (Number(registro.recebido) - Number(registro.esperado)) + ' un') + '</div>'
+        + '  <label id="rec_motivo_wrap"' + (Number(registro.recebido) === Number(registro.esperado) ? ' style="display:none"' : '') + '>Motivo da divergência<select id="rec_motivo"><option value="">Selecione o motivo</option><option>Falta</option><option>Excesso</option><option>Avaria</option><option>Outro</option></select></label>'
+        + '  <button class="btn o w" style="min-height:50px" onclick="salvarConferenciaRecebimento(' + id + ')">' + (tarefa.status === 'Recontagem necessária' ? 'Salvar recontagem' : 'Salvar conferência local') + '</button>'
+        + '  <button class="btn w" onclick="fecharModal()">Voltar à tarefa</button>'
+        + '</div></div>';
+      document.getElementById('modal-container').innerHTML = html;
+    }
+
+    function atualizarDivergenciaRecebimento(id) {
+      var tarefa = S.tarefas.find(function(item){ return item.id === id; });
+      var qtd = document.getElementById('rec_qtd');
+      var hint = document.getElementById('rec_hint');
+      var motivo = document.getElementById('rec_motivo_wrap');
+      var esperado = tarefa && tarefa.recebimento ? Number(tarefa.recebimento.esperado) : 120;
+      var recebido = Number(qtd.value);
+      var delta = recebido - esperado;
+      hint.textContent = delta === 0 ? 'Quantidades iguais' : 'Divergência de ' + (delta > 0 ? '+' : '') + delta + ' un';
+      motivo.style.display = delta === 0 ? 'none' : 'flex';
+    }
+
+    function salvarConferenciaRecebimento(id) {
+      var tarefa = S.tarefas.find(function(item){ return item.id === id; });
+      if (!tarefa) return;
+      var esperado = tarefa && tarefa.recebimento ? Number(tarefa.recebimento.esperado) : 120;
+      var recebido = Number(document.getElementById('rec_qtd').value);
+      var motivo = document.getElementById('rec_motivo');
+      if (!Number.isInteger(recebido) || recebido < 0) return toast('Informe uma quantidade recebida válida.');
+      if (recebido !== esperado && (!motivo || !motivo.value)) return toast('Selecione o motivo da divergência.');
+      var recontagem = tarefa.status === 'Recontagem necessária';
+      tarefa.recebimento = tarefa.recebimento || { esperado: esperado, recebido: recebido, unidade: 'un', contagens: [] };
+      tarefa.recebimento.contagens = tarefa.recebimento.contagens || [tarefa.recebimento.recebido];
+      tarefa.recebimento.contagens.push(recebido);
+      tarefa.recebimento.recebido = recebido;
+      tarefa.recebimento.motivo = recebido === esperado ? '' : motivo.value;
+      if (recebido === esperado) {
+        tarefa.status = 'Concluída';
+      } else if (!recontagem) {
+        tarefa.status = 'Recontagem necessária';
+      } else {
+        tarefa.status = 'Aguardando decisão do supervisor';
+        S.aprov.unshift({ id: Date.now(), t: 'Divergência após recontagem · ' + tarefa.t, q: 'Contagens: ' + tarefa.recebimento.contagens.join(' e ') + ' un · Motivo: ' + tarefa.recebimento.motivo, proprio: false, ref: tarefa.id, refType: 'recebimento' });
+      }
+      fecharModal();
+      auditLog('Protótipo: ' + (recontagem ? 'recontagem' : 'conferência') + ' local registrada para ' + tarefa.t + (recebido === esperado ? ' sem divergência' : ' com divergência de ' + (recebido - esperado) + ' un'));
+      draw();
+      toast(recebido === esperado ? 'Contagem registrada localmente; entrada de estoque não confirmada.' : (recontagem ? 'Divergência encaminhada ao supervisor; estoque não alterado.' : 'Divergência registrada; recontagem necessária.'));
     }
 
     function registrarAval() {

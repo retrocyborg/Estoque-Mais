@@ -4,7 +4,7 @@
 
 O Estoque Mais está em descoberta e validação. O produto pretendido é um WMS mobile-first para pequenos e médios 3PLs; adequação ao mercado, ROI, adoção e disposição a pagar ainda não foram comprovados.
 
-O código deste repositório ainda é um protótipo demonstrativo em HTML/CSS/JavaScript, com estado local no navegador. Não implementa autenticação ou autorização efetivas, API, regras transacionais de estoque nem a stack React Native, Node.js e MySQL. Não usar para controlar estoque real. O README da raiz descreve esse estado técnico; [[Implementação técnica]] distingue estado observado e arquitetura-alvo.
+O repositório contém a interface demonstrativa em HTML/CSS/JavaScript com estado local no navegador e uma fundação inicial da API Fastify (`apps/api/`). A API tem validadores puros de disponibilidade/alocação e configuração Knex/mysql2 com comandos de migração; o domínio ainda não está ligado a rotas nem há schema ou conexão MySQL comprovados. Autenticação, transações WMS, concorrência e React Native seguem ausentes. Não usar para controlar estoque real. O README da raiz descreve o estado técnico; [[Implementação técnica]] distingue estado observado e arquitetura-alvo.
 
 ## Fonte de verdade
 
@@ -15,6 +15,13 @@ O código deste repositório ainda é um protótipo demonstrativo em HTML/CSS/Ja
 5. [[Tese de Negócio e Validação Comercial]] — hipóteses, desenho do piloto, métricas e gates comerciais.
 
 ## Notas de apoio
+
+- [[Contrato inicial da API]] — contrato inicial e rascunho OpenAPI validado; schemas de negócio, autenticação e paginação ainda têm pontos A validar.
+- [[Desenvolvimento/Plano de ação - Fundação Fastify]] — plano, evidências e testes automatizados da fundação Fastify; autenticação, banco e regras WMS seguem em etapas posteriores.
+- [[Desenvolvimento/Plano de validação técnica - API]] — DEV-007 parcial: rotina local repetível para testes, typecheck, build e lint; QA completo, testes WMS e CI ainda não estão implantados.
+- [[Desenvolvimento/Plano de implementação - Contrato da API]] — execução do PLAT-02: matriz e OpenAPI v0.2.0 com lint estrutural aprovado; aceite final depende dos pontos A validar e de PLAT-03.
+- [[Desenvolvimento/Plano de implementação - Autenticação e sessões]] — planejamento do PLAT-03; compara requisitos e dependências antes de escolher ou implementar mecanismo de autenticação.
+- [[Desenvolvimento/Plano de ação - Persistência Knex e MySQL]] — DEV-005 parcial: dependências e suporte de configuração/migrações; sem schema de domínio ou evidência de conexão.
 
 - [[Publico-alvo]] e [[Stakeholders]] — hipóteses de ICP e plano de descoberta.
 - [[Proposta de valor]] e [[Justificativa]] — valor e economia esperados, ainda a validar.

@@ -12,7 +12,7 @@ Esta nota registra a stack tecnológica atualmente escolhida e as decisões téc
 
 ## Estado verificado do repositório
 
-O código presente ainda não implementa a stack definida nesta nota. A interface em `app_src/assets/index.html` é um protótipo monolítico HTML/CSS/JavaScript, servido pelo navegador e empacotado em uma casca Android. A seleção de perfil é simulada; não há autenticação ou autorização no servidor. O estado de demonstração fica no `localStorage` do navegador. Não há API Node.js, aplicativo React Native ou persistência MySQL integrada.
+O código em `app_src/assets/index.html` continua sendo um protótipo monolítico HTML/CSS/JavaScript, servido pelo navegador e empacotado em uma casca Android. A seleção de perfil é simulada; não há autenticação ou autorização no servidor. O estado de demonstração fica no `localStorage` do navegador. `apps/api/` contém a fundação Fastify em TypeScript com `GET /health/live`, além de configuração inicial Knex/mysql2 e runner de migrações. Não há schema de domínio, conexão MySQL verificada, autenticação ou regras WMS persistidas; nenhum endpoint usa o banco. O aplicativo React Native ainda não existe neste repositório. A fatia DEV-005 está parcial e seu estado/evidências estão em [[Desenvolvimento/Plano de ação - Persistência Knex e MySQL]].
 
 `bd_01.sql` contém somente um schema legado com a tabela `produtos`; não representa o modelo lógico aprovado nem fornece trilha de movimentos, reservas, escopo por depositante, concorrência ou idempotência. Os dados e ações apresentados pela interface são demonstrações, não evidência de implementação dos requisitos. O protótipo não deve receber dados reais ou ser usado para operar estoque.
 
@@ -32,14 +32,17 @@ Esta distinção é obrigatória nos documentos e na interface: **decidido** des
 ## Stack definida
 
 - **Front-end mobile:** React Native.
-- **Back-end:** Node.js.
-- **Banco de dados:** MySQL.
+- **API e regras de negócio:** Fastify executado em Node.js, com TypeScript.
+- **Acesso a dados e migrações:** Knex com `mysql2`.
+- **Banco de dados:** MySQL com tabelas InnoDB.
 
 A stack atende à decisão de que o mobile faz parte do núcleo do WMS, e não é apenas uma interface complementar. Os fluxos de recebimento, armazenagem, movimentação, inventário, picking e expedição devem ser executáveis no local da operação, conforme o escopo funcional de [[Requisitos]].
 
 ## Diretrizes arquiteturais
 
-- O back-end deve concentrar regras de negócio, validações, permissões e auditoria.
+- O back-end Fastify deve concentrar regras de negócio, validações, permissões e auditoria.
+- O aplicativo React Native consome a API REST por HTTPS; não acessa o banco diretamente.
+- Somente a API acessa o MySQL; Knex/mysql2 executa consultas e migrações.
 - O MySQL deve manter a consistência transacional dos saldos e das movimentações.
 - O React Native deve oferecer fluxos guiados, leitura de códigos, feedback de validação e tratamento explícito de falhas de conectividade.
 - O modelo deve suportar separação mínima entre clientes, armazéns e depositantes desde o MVP, conforme [[Decisões vigentes]].
@@ -57,13 +60,11 @@ O domínio deve mapear os status do provedor para estados fiscais internos, pres
 
 ### Back-end
 
-- framework Node.js, como NestJS, Fastify ou Express;
-- padrão de API, inicialmente REST ou outra alternativa;
-- estratégia de validação, tratamento de erros e versionamento;
-- ORM ou query builder;
-- filas e processamento assíncrono, se necessários.
+- autenticação, ciclo de sessão, revogação, recuperação e armazenamento seguro no aplicativo;
+- detalhes finais do contrato REST/OpenAPI, validação e tratamento uniforme de erros;
+- estratégia de filas e processamento assíncrono, caso os fluxos exijam.
 
-Framework de API, padrão concreto, biblioteca de validação, ORM/query builder e mecanismo de migrações não estão escolhidos nesta nota. A implementação deve aguardar sua decisão ou registrar a escolha como proposta, sem apresentá-la como decisão aprovada.
+Fastify, REST, TypeScript, Knex/mysql2 e migrações Knex estão definidos para orientar o protótipo inicial. A fundação Fastify e a configuração inicial do cliente/migrações estão implementadas parcialmente; contrato OpenAPI, conexão e schema físico MySQL, autenticação, autorização e regras WMS seguem em refinamento e não indicam implementação operacional concluída.
 
 ### Aplicativo mobile
 
@@ -92,8 +93,8 @@ Operações de estoque não serão gravadas offline; saldo em cache não pode au
 
 ## Arquitetura mínima a validar
 
-1. O React Native registra a operação no dispositivo.
-2. O back-end Node.js autentica o operador e valida a transação.
+1. O React Native prepara e envia a operação ao serviço Fastify em Node.js; até a confirmação do servidor, ela não é considerada concluída.
+2. O back-end autentica o operador e valida a transação.
 3. O MySQL grava a movimentação de forma transacional e auditável.
 4. O back-end recalcula ou consulta o saldo conforme regras de domínio.
 5. O aplicativo recebe confirmação ou erro acionável.
@@ -113,7 +114,7 @@ Esse fluxo é uma hipótese de arquitetura conceitual. Deve ser validado com tes
 
 ## Limites atuais
 
-A escolha de React Native, Node.js e MySQL não define, sozinha, segurança, escalabilidade, disponibilidade ou custo de implantação. O MVP não suporta gravação de operações de estoque offline; conectividade degradada conserva apenas rascunhos não confirmados. Capacidade e desempenho dependem de medição no ambiente e nos dispositivos do piloto. A proposta de valor continua sendo uma hipótese a validar em operação real, conforme [[Proposta de valor]].
+A escolha de React Native, Fastify, Node.js, TypeScript, Knex e MySQL não define, sozinha, segurança, escalabilidade, disponibilidade ou custo de implantação. O MVP não suporta gravação de operações de estoque offline; conectividade degradada conserva apenas rascunhos não confirmados. Capacidade e desempenho dependem de medição no ambiente e nos dispositivos do piloto. A proposta de valor continua sendo uma hipótese a validar em operação real, conforme [[Proposta de valor]].
 
 ## Próximas validações
 

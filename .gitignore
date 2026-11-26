@@ -1,5 +1,7 @@
 # Build & Outputs
 build/
+node_modules/
+apps/api/dist/
 *.apk
 *.idsig
 
@@ -12,3 +14,12 @@ build/
 
 # macOS
 .DS_Store
+
+# Local Estoque reference materials
+Estoque/
+estoque mais/
+projetoA3BD/
+
+# Keep the repository's published project documentation versioned
+!docs/estoque mais/
+!docs/estoque mais/**
