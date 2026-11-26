@@ -12,15 +12,9 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { API_BASE_URL, AuthSession, checkApiHealth, getApiHealthError, login, logout, restoreSession } from '../lib/api';
+import { API_BASE_URL, AuthSession, checkApiHealth, enterLocalDemo, getApiHealthError, login, logout, restoreSession } from '../lib/api';
 
 type HealthResult = 'checking' | 'online' | 'offline' | 'timeout' | 'invalid';
-
-const DEMO_CREDENTIALS = {
-  cnpj: '00000000000000',
-  email: 'demo@estoquemais.local',
-  password: 'Demo1234567890!',
-};
 
 const DEMO_STOCK = [
   { code: 'SKU-1048', name: 'Caixa organizadora', location: 'A-01-03', quantity: '128 un' },
@@ -52,16 +46,14 @@ export default function HomeScreen() {
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      checkApiHealth().then(() => { if (active) setHealth('online'); }).catch((error: unknown) => {
+    void checkApiHealth().then(() => { if (active) setHealth('online'); }).catch((error: unknown) => {
         if (!active) return;
         const failure = getApiHealthError(error);
         setHealth(failure === 'timeout' ? 'timeout' : failure === 'invalid-response' ? 'invalid' : 'offline');
-      }),
-      restoreSession().then((restored) => { if (active) setSession(restored); }).catch(() => {
+      });
+    void restoreSession().then((restored) => { if (active) setSession(restored); }).catch(() => {
         if (active) setAccountNotice('Não foi possível restaurar a sessão. Entre novamente.');
-      }),
-    ]).finally(() => { if (active) setRestoring(false); });
+      }).finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
   }, []);
 
@@ -81,11 +73,13 @@ export default function HomeScreen() {
   }, []);
 
   const enterDemo = useCallback(() => {
-    setCnpj(DEMO_CREDENTIALS.cnpj);
-    setEmail(DEMO_CREDENTIALS.email);
-    setPassword('');
-    void submitLogin(DEMO_CREDENTIALS);
-  }, [submitLogin]);
+    setBusy(true);
+    setFormError('');
+    setAccountNotice('');
+    void enterLocalDemo().then(setSession).catch(() => {
+      setFormError('Não foi possível iniciar a demonstração offline neste dispositivo.');
+    }).finally(() => setBusy(false));
+  }, []);
 
   const signOut = useCallback(async () => {
     setBusy(true);
@@ -117,10 +111,10 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.safeArea}>
         <StatusBar style="dark" />
         <ScrollView contentContainerStyle={styles.page}>
-          {session.mode === 'demonstration' && (
+          {(session.mode === 'demonstration' || session.mode === 'local-demo') && (
             <View style={styles.demoBanner}>
-              <Text style={styles.demoBannerTitle}>MODO DEMONSTRAÇÃO</Text>
-              <Text style={styles.demoBannerText}>Conta e saldos fictícios. Nenhuma operação altera um banco ou estoque real.</Text>
+              <Text style={styles.demoBannerTitle}>{session.mode === 'local-demo' ? 'MODO OFFLINE · DEMONSTRAÇÃO' : 'MODO DEMONSTRAÇÃO'}</Text>
+              <Text style={styles.demoBannerText}>{session.mode === 'local-demo' ? 'Funciona sem API ou internet. Conta e saldos são fictícios; nenhuma operação altera dados reais.' : 'Conta e saldos fictícios. Nenhuma operação altera um banco ou estoque real.'}</Text>
             </View>
           )}
           <View style={styles.topBar}>
@@ -181,9 +175,9 @@ export default function HomeScreen() {
           </View>
           <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>OU</Text><View style={styles.dividerLine} /></View>
           <Pressable accessibilityRole="button" onPress={enterDemo} disabled={busy} style={({ pressed }) => [styles.demoButton, pressed && styles.pressed, busy && styles.disabled]}>
-            <Text style={styles.demoButtonText}>{busy ? 'Conectando...' : 'Entrar na demonstração'}</Text>
+            <Text style={styles.demoButtonText}>{busy ? 'Preparando demonstração...' : 'Demonstração offline'}</Text>
           </Pressable>
-          <Text style={styles.demoHint}>Usa uma conta fictícia da API local. Não acessa dados reais.</Text>
+          <Text style={styles.demoHint}>Roda neste dispositivo sem API ou internet. Usa somente dados fictícios.</Text>
           <Text style={styles.endpoint}>API · {API_BASE_URL}</Text>
           <Text style={styles.footer}>Conexão demonstrativa · sessão segura no dispositivo</Text>
         </ScrollView>

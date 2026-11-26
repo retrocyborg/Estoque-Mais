@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 const configuredBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, '');
 export const API_BASE_URL = configuredBaseUrl || 'http://127.0.0.1:3001';
 const SESSION_KEY = 'estoque-mais.api-session.v1';
+const LOCAL_DEMO_KEY = 'estoque-mais.local-demo.v1';
 const REQUEST_TIMEOUT_MS = 8000;
 
 export type ApiHealthError = 'timeout' | 'invalid-response' | 'unreachable';
@@ -17,7 +18,7 @@ export type AuthIdentity = {
 
 export type AuthSession = {
   identity: AuthIdentity;
-  mode: 'demonstration' | 'authenticated';
+  mode: 'demonstration' | 'authenticated' | 'local-demo';
   idleExpiresAt: string;
   absoluteExpiresAt: string;
 };
@@ -89,6 +90,9 @@ export async function login(input: LoginInput): Promise<AuthSession> {
 }
 
 export async function restoreSession(): Promise<AuthSession | null> {
+  const localDemo = await SecureStore.getItemAsync(LOCAL_DEMO_KEY);
+  if (localDemo === 'active') return createLocalDemoSession();
+
   const token = await SecureStore.getItemAsync(SESSION_KEY);
   if (!token) return null;
   const response = await request('/api/v1/auth/session', {
@@ -104,6 +108,12 @@ export async function restoreSession(): Promise<AuthSession | null> {
 }
 
 export async function logout(): Promise<void> {
+  const localDemo = await SecureStore.getItemAsync(LOCAL_DEMO_KEY);
+  if (localDemo === 'active') {
+    await SecureStore.deleteItemAsync(LOCAL_DEMO_KEY);
+    return;
+  }
+
   const token = await SecureStore.getItemAsync(SESSION_KEY);
   try {
     if (token) {
@@ -115,4 +125,26 @@ export async function logout(): Promise<void> {
   } finally {
     await SecureStore.deleteItemAsync(SESSION_KEY);
   }
+}
+
+export async function enterLocalDemo(): Promise<AuthSession> {
+  await SecureStore.deleteItemAsync(SESSION_KEY);
+  await SecureStore.setItemAsync(LOCAL_DEMO_KEY, 'active');
+  return createLocalDemoSession();
+}
+
+function createLocalDemoSession(): AuthSession {
+  const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+  return {
+    identity: {
+      userId: 'local-demo-user',
+      companyId: 'local-demo-company',
+      email: 'demo@estoquemais.local',
+      name: 'Operador Demonstração',
+      mustChangePassword: false,
+    },
+    mode: 'local-demo',
+    idleExpiresAt: expiresAt,
+    absoluteExpiresAt: expiresAt,
+  };
 }

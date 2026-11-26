@@ -2,6 +2,8 @@ param(
     [switch]$Install,
     [switch]$ConfigureOnly,
     [switch]$SkipDependencyInstall,
+    [ValidateSet('debug', 'release')]
+    [string]$BuildType = 'release',
     [string]$Architectures = 'armeabi-v7a,arm64-v8a,x86,x86_64'
 )
 
@@ -164,8 +166,9 @@ try {
             $ErrorActionPreference = $previousErrorActionPreference
         }
     } else {
-        $gradleArgs = @(':app:assembleDebug', "-PreactNativeArchitectures=$architectureList", '--warning-mode', 'summary', '--continue', '--console=plain')
-        Write-Output 'Gradle task arguments: :app:assembleDebug'
+        $gradleTask = ":app:assemble$($BuildType.Substring(0, 1).ToUpperInvariant())$($BuildType.Substring(1))"
+        $gradleArgs = @($gradleTask, "-PreactNativeArchitectures=$architectureList", '--warning-mode', 'summary', '--continue', '--console=plain')
+        Write-Output "Gradle task arguments: $gradleTask"
         $previousErrorActionPreference = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
@@ -174,7 +177,7 @@ try {
         } finally {
             $ErrorActionPreference = $previousErrorActionPreference
         }
-        if ($gradleExitCode -ne 0) { throw "Gradle assembleDebug failed; see $gradleLog." }
+        if ($gradleExitCode -ne 0) { throw "Gradle $gradleTask failed; see $gradleLog." }
     }
 
     if ($ConfigureOnly) {
@@ -209,7 +212,7 @@ try {
         return
     }
 
-    $apk = Join-Path $buildRoot 'android\app\build\outputs\apk\debug\app-debug.apk'
+    $apk = Join-Path $buildRoot "android\app\build\outputs\apk\$BuildType\app-$BuildType.apk"
     Write-Output "APK built successfully: $apk"
     if ($Install) {
         $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
