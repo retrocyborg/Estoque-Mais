@@ -1,0 +1,36 @@
+{
+  "name": "estoque-mais-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.7.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json && node dist/db/copy-migrations.js && node dist/db/migrate.js verify",
+    "db:check": "node dist/db/migrate.js check",
+    "db:migrations:verify": "node dist/db/migrate.js verify",
+    "db:migrate:latest": "node dist/db/migrate.js latest",
+    "db:migrate:rollback": "node dist/db/migrate.js rollback",
+    "db:migrate:list": "node dist/db/migrate.js list",
+    "auth:bootstrap": "node --import tsx src/auth/bootstrap-admin.ts",
+    "openapi:lint": "redocly lint openapi.yaml",
+    "test": "node --import tsx --test test/*.test.ts",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "validate": "npm test && npm run typecheck && npm run build && npm run openapi:lint"
+  },
+  "dependencies": {
+    "fastify": "^5.12.8",
+    "knex": "^3.3.0",
+    "mysql2": "^3.24.6"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.83.0",
+    "@types/node": "^26.0.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,706 @@
+openapi: 3.1.0
+info:
+  title: Estoque Mais API
+  version: 0.2.0
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit/
+  description: >-
+    Contrato inicial para revisÃ£o do MVP. A autorizaÃ§Ã£o no servidor Ã©
+    obrigatória; as rotas de sessão usam HTTP Bearer.
+    O corpo JSON Ã© limitado a 1 MiB pela fundaÃ§Ã£o atual da API.
+    Schemas e limites ainda marcados A validar nÃ£o devem ser tratados como
+    contrato operacional estÃ¡vel.
+servers:
+  - url: http://127.0.0.1:3001
+    description: Desenvolvimento local; nÃ£o usar em rede compartilhada.
+tags:
+  - name: Autenticação
+    description: Login, ciclo de sessão e contas internas.
+  - name: Health
+    description: DiagnÃ³sticos do processo da API.
+  - name: Estoque
+    description: Consultas de saldo e disponibilidade.
+  - name: Recebimentos
+    description: ConfirmaÃ§Ã£o de recebimentos previamente conferidos.
+  - name: Reservas
+    description: AlocaÃ§Ã£o de saldo para itens de pedidos de saÃ­da.
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Autenticação]
+      operationId: login
+      summary: Inicia sessão por CNPJ, e-mail e senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [cnpj, email, password]
+              properties:
+                cnpj: { type: string, pattern: '^\\d{14}$' }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 15, maxLength: 128, format: password }
+                deviceLabel: { type: string, maxLength: 100 }
+      responses:
+        '200': { description: 'Token opaco, expirações e identidade mínima.' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Tentativas limitadas; inclui Retry-After. }
+        '503': { description: Autenticação indisponÃ­vel ou transporte sem TLS permitido. }
+  /api/v1/auth/session:
+    get:
+      tags: [Autenticação]
+      operationId: getSession
+      summary: Consulta a identidade da sessão autenticada
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Identidade e expiraÃ§Ãµes da sessão. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Autenticação]
+      operationId: logout
+      summary: Encerra a sessão atual de forma idempotente
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: SessÃ£o encerrada ou token jÃ¡ invÃ¡lido. }
+  /api/v1/auth/password/change:
+    post:
+      tags: [Autenticação]
+      operationId: changePassword
+      summary: Altera a senha e revoga as demais sessões
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 128, format: password }
+                newPassword: { type: string, minLength: 15, maxLength: 128, format: password }
+      responses:
+        '204': { description: Senha alterada; outras sessÃµes revogadas. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/auth/users:
+    post:
+      tags: [Autenticação]
+      operationId: createUser
+      summary: Cria uma conta interna
+      security: [{ bearerAuth: [] }]
+      description: Requer usuarios.gerenciar; a senha serÃ¡ trocada no primeiro acesso.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email, temporaryPassword]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 255 }
+                email: { type: string, format: email, maxLength: 254 }
+                temporaryPassword: { type: string, minLength: 15, maxLength: 128, format: password }
+                profileIds: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, pattern: '^\\d+$' } }
+      responses:
+        '201': { description: Conta criada. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Conta conflitante. }
+  /api/v1/auth/users/{userId}/password/reset:
+    post:
+      tags: [Autenticação]
+      operationId: resetUserPassword
+      summary: Redefine a senha de uma conta
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, pattern: '^\\d+$' } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [temporaryPassword]
+              properties:
+                temporaryPassword: { type: string, minLength: 15, maxLength: 128, format: password }
+      responses:
+        '204': { description: Senha redefinida e troca exigida no prÃ³ximo login. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/auth/users/{userId}/sessions/revoke:
+    post:
+      tags: [Autenticação]
+      operationId: revokeUserSessions
+      summary: Revoga as sessões de uma conta
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, pattern: '^\\d+$' } }]
+      responses:
+        '204': { description: SessÃµes revogadas. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/auth/users/{userId}/deactivate:
+    post:
+      tags: [Autenticação]
+      operationId: deactivateUser
+      summary: Desativa a conta e revoga suas sessões
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, pattern: '^\\d+$' } }]
+      responses:
+        '204': { description: UsuÃ¡rio desativado e sessÃµes revogadas na mesma transaÃ§Ã£o. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /health/live:
+    get:
+      tags: [Health]
+      operationId: getLiveness
+      summary: Verifica se o processo da API estÃ¡ ativo
+      description: NÃ£o verifica MySQL, autenticaÃ§Ã£o ou serviÃ§os externos.
+      responses:
+        '200':
+          description: Processo ativo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+              example:
+                status: ok
+        '404': { $ref: '#/components/responses/NotFound' }
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: getReadiness
+      summary: Verifica se API e esquema de estoque estao prontos
+      description: >-
+        Executa SELECT 1 e confirma a presenca das tabelas centrais de
+        organizacao, catalogo e saldo. Nao expoe detalhes de conexao nem
+        credenciais. Nao executa migracoes.
+      responses:
+        '200':
+          description: Banco acessivel e esquema de estoque presente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, checks]
+                properties:
+                  status: { const: ok }
+                  checks:
+                    type: object
+                    required: [database, schema]
+                    properties:
+                      database: { const: ok }
+                      schema: { const: ready }
+              example:
+                status: ok
+                checks: { database: ok, schema: ready }
+        '503':
+          description: Banco nao configurado/indisponivel ou esquema ainda nao migrado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, checks]
+                properties:
+                  status: { const: unavailable }
+                  checks:
+                    type: object
+                    required: [database, schema]
+                    properties:
+                      database: { type: string, enum: [not_configured, unavailable, ok] }
+                      schema: { type: string, enum: [unknown, not_migrated] }
+              examples:
+                notConfigured:
+                  value:
+                    status: unavailable
+                    checks: { database: not_configured, schema: unknown }
+                notMigrated:
+                  value:
+                    status: unavailable
+                    checks: { database: ok, schema: not_migrated }
+  /api/v1/saldos:
+    get:
+      tags: [Estoque]
+      operationId: listSaldos
+      summary: Consulta saldos no escopo autorizado
+      description: >-
+        OperaÃ§Ã£o candidata para a primeira leitura WMS ponta a ponta. Esta
+        prioridade tÃ©cnica nÃ£o constitui aprovaÃ§Ã£o do fluxo prioritÃ¡rio do
+        piloto nem aceite operacional. RepresentaÃ§Ã£o e precisÃ£o de quantidade,
+        enumeraÃ§Ã£o de condiÃ§Ã£o, formato de IDs, continuaÃ§Ã£o de pÃ¡gina e limites
+        sob carga permanecem A validar na nota de contrato.
+        O servidor deriva empresa e depositantes autorizados da identidade e
+        permissÃµes; identificadores de filtro nunca ampliam esse escopo.
+        DisponÃ­vel = fÃ­sico - reservas ativas - bloqueios nÃ£o sobrepostos.
+        Quantidade fÃ­sica nÃ£o pode ser negativa. A precisÃ£o decimal e a
+        enumeraÃ§Ã£o de condiÃ§Ã£o permanecem A validar no modelo fÃ­sico. A
+        ordenaÃ§Ã£o padrÃ£o Ã© crescente por depositanteId, armazemId, enderecoId,
+        produtoId, loteId, numeroSerieId e condicao para manter pÃ¡ginas estÃ¡veis.
+        O servidor tambÃ©m verifica a permissÃ£o de leitura do perfil; filtros
+        nÃ£o substituem autorizaÃ§Ã£o. Filtros vÃ¡lidos sem correspondÃªncia retornam
+        HTTP 200 com itens vazio e proximaPagina false.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: depositanteId
+          in: query
+          required: false
+          description: Filtro dentro dos depositantes jÃ¡ autorizados para a sessÃ£o.
+          schema: { type: string, minLength: 1 }
+        - name: armazemId
+          in: query
+          required: false
+          description: Filtro dentro dos armazÃ©ns acessÃ­veis no escopo autorizado.
+          schema: { type: string, minLength: 1 }
+        - name: enderecoId
+          in: query
+          required: false
+          description: Filtro de posiÃ§Ã£o; nÃ£o concede acesso ao endereÃ§o.
+          schema: { type: string, minLength: 1 }
+        - name: produtoId
+          in: query
+          required: false
+          schema: { type: string, minLength: 1 }
+        - name: loteId
+          in: query
+          required: false
+          schema: { type: string, minLength: 1 }
+        - name: numeroSerieId
+          in: query
+          required: false
+          schema: { type: string, minLength: 1 }
+        - name: pagina
+          in: query
+          required: false
+          description: >-
+            PaginaÃ§Ã£o por nÃºmero de pÃ¡gina, proposta para o MVP; limite e
+            desempenho devem ser validados com carga representativa do piloto.
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limite
+          in: query
+          required: false
+          description: Limite inicial proposto; mÃ¡ximo sujeito Ã  validaÃ§Ã£o de carga.
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: PÃ¡gina de saldos encontrada no escopo autorizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaSaldos' }
+              examples:
+                comSaldos:
+                  value:
+                    itens:
+                      - depositanteId: dep_01
+                        armazemId: arm_01
+                        enderecoId: end_01
+                        produtoId: prod_01
+                        loteId: lote_01
+                        numeroSerieId: null
+                        condicao: condicao-a-validar
+                        quantidadeFisica: 12
+                        quantidadeReservada: 3
+                        quantidadeBloqueada: 1
+                        disponivel: 8
+                        unidadeMedida: unidade
+                    pagina: 1
+                    limite: 50
+                    proximaPagina: false
+                semSaldos:
+                  summary: Nenhuma posiÃ§Ã£o corresponde aos filtros
+                  value:
+                    itens: []
+                    pagina: 1
+                    limite: 50
+                    proximaPagina: false
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/recebimentos/{id}/confirmacao:
+    post:
+      tags: [Recebimentos]
+      operationId: confirmRecebimento
+      summary: Confirma entrada de recebimento previamente conferido
+      description: >-
+        Comando sem corpo: usa os itens e as conferÃªncias jÃ¡ registrados no
+        servidor; a identidade do ator tambÃ©m vem da sessÃ£o, nunca do corpo.
+        O servidor verifica permissÃ£o para concluir e escopo de acesso ao
+        recebimento; o perfil autorizado ainda precisa de validaÃ§Ã£o do produto.
+        NÃ£o altera quantidade prevista nem sobrescreve conferÃªncias. A
+        confirmaÃ§Ã£o cria os movimentos de entrada e atualiza os saldos na mesma
+        transaÃ§Ã£o. Repetir com a mesma chave e conteÃºdo retorna o resultado
+        original; a polÃ­tica de retenÃ§Ã£o da chave depende de DEV-005.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Recebimento confirmado; retries idempotentes retornam o resultado original.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmacaoRecebimento' }
+              example:
+                recebimentoId: rec_01
+                status: concluido
+                confirmadoEm: '2026-11-25T18:30:00-03:00'
+                movimentos:
+                  - movimentoId: mov_01
+                    itemRecebimentoId: item_rec_01
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Estado nÃ£o permite confirmar ou chave foi reutilizada com outro conteÃºdo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                estadoInvalido:
+                  value:
+                    error:
+                      code: RECEIPT_NOT_CONFIRMABLE
+                      message: O recebimento nÃ£o estÃ¡ pronto para confirmaÃ§Ã£o.
+                      requestId: req_01
+                      fieldErrors: []
+                chaveReutilizada:
+                  value:
+                    error:
+                      code: IDEMPOTENCY_KEY_REUSED
+                      message: A chave jÃ¡ foi usada com outros dados.
+                      requestId: req_02
+                      fieldErrors: []
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/reservas:
+    post:
+      tags: [Reservas]
+      operationId: createReserva
+      summary: Solicita reserva para item de pedido de saÃ­da
+      description: >-
+        O servidor resolve produto, empresa, depositante e pedido a partir do
+        item autorizado e verifica permissÃ£o para reservar no escopo. enderecoId
+        e loteId, quando fornecidos, restringem a seleÃ§Ã£o de posiÃ§Ãµes elegÃ­veis,
+        mas nÃ£o concedem acesso. A reserva deve ser atÃ´mica e respeitar a
+        disponibilidade; nÃ£o reduz quantidade fÃ­sica.
+        EstratÃ©gia de alocaÃ§Ã£o automÃ¡tica quando esses filtros nÃ£o forem
+        informados permanece A validar no fluxo de saÃ­da.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CriarReserva' }
+            example:
+              itemPedidoSaidaId: item_ped_01
+              enderecoId: end_01
+              loteId: lote_01
+              quantidade: 4
+      responses:
+        '201':
+          description: >-
+            Reserva confirmada pelo servidor. Uma solicitaÃ§Ã£o pode originar
+            mÃºltiplas reservas por posiÃ§Ã£o; no sucesso, a soma das alocaÃ§Ãµes
+            corresponde Ã  quantidade solicitada. O servidor nÃ£o reduz o saldo
+            fÃ­sico. A polÃ­tica de seleÃ§Ã£o das posiÃ§Ãµes permanece A validar.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultadoCriarReserva' }
+              example:
+                itemPedidoSaidaId: item_ped_01
+                quantidadeSolicitada: 4
+                reservas:
+                  - reservaId: res_01
+                    armazemId: arm_01
+                    enderecoId: end_01
+                    produtoId: prod_01
+                    loteId: lote_01
+                    numeroSerieIds: []
+                    quantidade: 2
+                    status: ativa
+                  - reservaId: res_02
+                    armazemId: arm_01
+                    enderecoId: end_02
+                    produtoId: prod_01
+                    loteId: lote_01
+                    numeroSerieIds: []
+                    quantidade: 2
+                    status: ativa
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >-
+            Saldo insuficiente, estado incompatÃ­vel ou conflito da chave
+            idempotente. A solicitaÃ§Ã£o Ã© atÃ´mica: em caso de conflito nenhuma
+            alocaÃ§Ã£o parcial Ã© confirmada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+              examples:
+                saldoInsuficiente:
+                  value:
+                    error:
+                      code: STOCK_INSUFFICIENT
+                      message: O saldo disponÃ­vel nÃ£o cobre esta reserva.
+                      requestId: req_03
+                      fieldErrors: []
+                chaveReutilizada:
+                  value:
+                    error:
+                      code: IDEMPOTENCY_KEY_REUSED
+                      message: A chave jÃ¡ foi usada com outros dados.
+                      requestId: req_04
+                      fieldErrors: []
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Chave opaca criada pelo cliente por comando lÃ³gico. RepetiÃ§Ã£o com o
+        mesmo conteÃºdo nÃ£o duplica efeitos; janela de retenÃ§Ã£o e escopo de
+        unicidade dependem da decisÃ£o de persistÃªncia DEV-005.
+      schema: { type: string, minLength: 1, maxLength: 200 }
+  schemas:
+    ErrorEnvelope:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId, fieldErrors]
+          properties:
+            code: { type: string, minLength: 1 }
+            message: { type: string, minLength: 1 }
+            requestId: { type: string, minLength: 1 }
+            fieldErrors:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [field, message]
+                properties:
+                  field: { type: string }
+                  message: { type: string }
+    Saldo:
+      type: object
+      required:
+        - depositanteId
+        - armazemId
+        - enderecoId
+        - produtoId
+        - loteId
+        - numeroSerieId
+        - condicao
+        - quantidadeFisica
+        - quantidadeReservada
+        - quantidadeBloqueada
+        - disponivel
+        - unidadeMedida
+      properties:
+        depositanteId: { type: string, minLength: 1 }
+        armazemId: { type: string, minLength: 1 }
+        enderecoId: { type: string, minLength: 1 }
+        produtoId: { type: string, minLength: 1 }
+        loteId: { type: [string, 'null'] }
+        numeroSerieId: { type: [string, 'null'] }
+        condicao:
+          type: string
+          description: >-
+            CondiÃ§Ã£o operacional da posiÃ§Ã£o; enumeraÃ§Ã£o canÃ´nica permanece A validar.
+        quantidadeFisica:
+          type: number
+          minimum: 0
+          description: Unidade e precisÃ£o decimal seguem o cadastro do produto; formato exato A validar.
+        quantidadeReservada:
+          type: number
+          minimum: 0
+          description: Soma de reservas ativas sem dupla contagem de bloqueios.
+        quantidadeBloqueada:
+          type: number
+          minimum: 0
+        disponivel:
+          type: number
+          minimum: 0
+          readOnly: true
+          description: Calculado pelo servidor como fÃ­sico menos reserva ativa menos bloqueio.
+        unidadeMedida: { type: string, minLength: 1 }
+    PaginaSaldos:
+      type: object
+      required: [itens, pagina, limite, proximaPagina]
+      properties:
+        itens:
+          type: array
+          items: { $ref: '#/components/schemas/Saldo' }
+        pagina: { type: integer, minimum: 1 }
+        limite: { type: integer, minimum: 1, maximum: 100 }
+        proximaPagina: { type: boolean }
+    MovimentoRecebimento:
+      type: object
+      required: [movimentoId, itemRecebimentoId]
+      properties:
+        movimentoId: { type: string, minLength: 1 }
+        itemRecebimentoId: { type: string, minLength: 1 }
+    ConfirmacaoRecebimento:
+      type: object
+      required: [recebimentoId, status, confirmadoEm, movimentos]
+      properties:
+        recebimentoId: { type: string, minLength: 1 }
+        status: { const: concluido }
+        confirmadoEm: { type: string, format: date-time }
+        movimentos:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/MovimentoRecebimento' }
+    CriarReserva:
+      type: object
+      additionalProperties: false
+      required: [itemPedidoSaidaId, quantidade]
+      properties:
+        itemPedidoSaidaId: { type: string, minLength: 1 }
+        enderecoId:
+          type: string
+          minLength: 1
+          description: Filtro opcional de posiÃ§Ã£o elegÃ­vel no escopo autorizado.
+        loteId:
+          type: string
+          minLength: 1
+          description: >-
+            Filtro opcional; lote/sÃ©rie obrigatÃ³rios conforme produto e regras
+            aprovadas. Regra exata de alocaÃ§Ã£o permanece A validar.
+        numeroSerieIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, minLength: 1 }
+          description: >-
+            SeleÃ§Ã£o opcional de unidades serializadas. Se informada, a quantidade
+            deve ser inteira e igual ao nÃºmero de sÃ©ries distintas. O servidor
+            valida vÃ­nculo ao produto/lote e escopo. Produto serializado exige
+            lote. Se o cliente informa as sÃ©ries ou se a API as aloca permanece
+            A validar.
+        quantidade:
+          type: number
+          exclusiveMinimum: 0
+          description: Unidade e precisÃ£o seguem o produto; representaÃ§Ã£o decimal exata A validar.
+    ResultadoCriarReserva:
+      type: object
+      required: [itemPedidoSaidaId, quantidadeSolicitada, reservas]
+      properties:
+        itemPedidoSaidaId: { type: string, minLength: 1 }
+        quantidadeSolicitada: { type: number, exclusiveMinimum: 0 }
+        reservas:
+          type: array
+          minItems: 1
+          description: AlocaÃ§Ãµes por posiÃ§Ã£o; a soma das quantidades deve igualar quantidadeSolicitada.
+          items:
+            type: object
+            required: [reservaId, armazemId, enderecoId, produtoId, loteId, numeroSerieIds, quantidade, status]
+            properties:
+              reservaId: { type: string, minLength: 1 }
+              armazemId: { type: string, minLength: 1 }
+              enderecoId: { type: string, minLength: 1 }
+              produtoId: { type: string, minLength: 1 }
+              loteId: { type: [string, 'null'] }
+              numeroSerieIds:
+                type: array
+                uniqueItems: true
+                items: { type: string, minLength: 1 }
+              quantidade: { type: number, exclusiveMinimum: 0 }
+              status: { const: ativa }
+  responses:
+    BadRequest:
+      description: ParÃ¢metro, cabeÃ§alho ou corpo invÃ¡lido.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Revise os dados enviados.
+              requestId: req_05
+              fieldErrors:
+                - field: quantidade
+                  message: Deve ser maior que zero.
+    Unauthorized:
+      description: Autenticação ausente, inválida ou expirada.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: AutenticaÃ§Ã£o necessÃ¡ria.
+              requestId: req_06
+              fieldErrors: []
+    Forbidden:
+      description: Identidade autenticada sem permissÃ£o ou escopo para a aÃ§Ã£o.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: FORBIDDEN
+              message: VocÃª nÃ£o tem permissÃ£o para esta aÃ§Ã£o.
+              requestId: req_07
+              fieldErrors: []
+    NotFound:
+      description: Recurso inexistente ou nÃ£o acessÃ­vel no escopo visÃ­vel.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: NOT_FOUND
+              message: Recurso nÃ£o encontrado.
+              requestId: req_08
+              fieldErrors: []
+    PayloadTooLarge:
+      description: Corpo JSON excede o limite atual de 1 MiB.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: O corpo da requisiÃ§Ã£o excede o limite permitido.
+              requestId: req_10
+              fieldErrors: []
+    InternalError:
+      description: Falha inesperada sem stack trace, segredo ou detalhe interno.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: NÃ£o foi possÃ­vel concluir a solicitaÃ§Ã£o.
+              requestId: req_09
+              fieldErrors: []

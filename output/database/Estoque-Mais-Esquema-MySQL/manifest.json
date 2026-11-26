@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-11-26",
+  "database": "estoque_mais_dev",
+  "mysqlMinimum": "8.0.16",
+  "migrations": [
+    "202611250001_create_empresa.js",
+    "202611260001_create_organization_and_warehouse.js",
+    "202611260002_create_product_catalog.js",
+    "202611260003_create_stock_ledger.js",
+    "202611260004_create_authentication.js"
+  ],
+  "ddlStatementCount": 26,
+  "containsBusinessData": false,
+  "files": {
+    "schema.sql": "24fc776fe34e8a1d84f2f18a61089bead950d9f6a0bb88fc31667d713b2bb522",
+    "inspecao.sql": "16193cb8418a915040d3d8cbaf5c9a2458ff5d233364efc265d1acd1a361244f",
+    "README.md": "f9f5c886217bc1819f9a84ec2c96ee59a9a1b999e7188cfdd7a22927b0e2d2a9"
+  }
+}

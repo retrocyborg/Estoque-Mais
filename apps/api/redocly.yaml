@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # O mecanismo de autenticação é PLAT-03 e ainda não foi escolhido.
+  security-defined: off
