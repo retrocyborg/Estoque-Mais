@@ -59,9 +59,8 @@ export default function HomeScreen() {
     try {
       const savedAddress = await saveApiBaseUrl(apiAddress);
       setApiAddress(savedAddress);
-      await checkApiHealth();
       setHealth('online');
-      setApiSettingsNotice('Endereço salvo. A API respondeu.');
+      setApiSettingsNotice('Endereço salvo. A API e o banco estão prontos.');
     } catch (error) {
       const failure = getApiHealthError(error);
       setHealth(failure === 'timeout' ? 'timeout' : failure === 'invalid-response' ? 'invalid' : 'offline');

@@ -4,14 +4,13 @@ status: inspecao-com-validacao-parcial
 produto: Estoque Mais
 data: 2026-12-03
 branch: feature/mobile-wms-online-demo
-commit: 7046315
 ---
 
 # Relatório de inspeção de código
 
 ## Escopo
 
-Este relatório aponta os principais componentes implementados na branch `feature/mobile-wms-online-demo`, registra as validações executadas e destaca limitações que afetam a demonstração. A inspeção não equivale a aceite operacional nem a teste em aparelho físico. Nenhuma conta foi criada ou alterada; a carga fictícia foi conferida no schema local `teste` e não inseriu registros nesta execução.
+Este relatório aponta os principais componentes implementados na branch `feature/mobile-wms-online-demo`, registra as validações executadas e destaca limitações que afetam a demonstração. A inspeção não equivale a aceite operacional nem a teste em aparelho físico. A carga fictícia já estava presente no schema local `teste`; a execução do seed não inseriu registros. Foi criada nessa base uma conta fictícia local de Supervisor para o teste do Android; senha e token não foram adicionados ao relatório, ao código nem ao Git.
 
 ## Código implementado
 
@@ -47,20 +46,21 @@ Este relatório aponta os principais componentes implementados na branch `featur
 
 - `npm run test:web`: **7 testes passaram** após alinhar a expectativa do service worker para `estoquemais-cache-v3`.
 - `npm run validate` em `apps/api`: **61 testes, 59 passaram e 2 foram pulados**; typecheck, build e lint OpenAPI concluídos. Os dois testes pulados são indicados pelo runner como skipped; esta execução não os valida.
-- Build Android release: concluído com bundle JavaScript incluído; APK contém `arm64-v8a` e `x86_64`. SHA-256: `A1F52F2351D182500BF83ACBE0C3576874C61511A81189077CC04B1E6A2B49EF`.
+- Build Android release em `C:\t\m\android\app\build\outputs\apk\release\app-release.apk`: concluído com bundle JavaScript incluído; APK contém `arm64-v8a` e `x86_64`. Após a correção de validação da URL, SHA-256: `9E47097E2DB6DEDF6CC19F81BBE262BA5DBAC1B80363EBAB46814ACBEA4EA6A0`.
 - API local: `/health/ready` respondeu `200` com `database: ok` e `schema: ready`; `/api/v1/auth/session` sem token respondeu `401` pelo túnel.
+- A conta fictícia `supervisor.teste@demo.estoquemais.invalid`, na empresa DEMO (`99999999999999`), autenticou pelo endpoint HTTPS com `200`; `/api/v1/wms/capabilities` e `/api/v1/wms/depositantes` também responderam `200`. A sessão de validação foi encerrada.
 - MySQL: serviço local `MySQL84` está rodando. A carga fictícia foi executada com a proteção de desenvolvimento habilitada no schema `teste`; os contadores desta execução foram todos zero, indicando que os registros previstos já existiam.
 - O APK ainda não foi instalado nem testado em aparelho físico. Não há dispositivo Android conectado nesta sessão.
 
 ## Achados e pendências
 
-### Bloqueia o fluxo WMS autenticado
+### Provisionamento para ambientes novos
 
-O código não provisiona uma conta operacional de demonstração. O bootstrap cria um administrador com `usuarios.gerenciar`, mas não cria um perfil Supervisor WMS; a carga fictícia cria cadastros e saldos, não usuários. A criação de usuário aceita `profileIds` em `apps/api/src/auth/routes.ts`, porém a criação e concessão de permissões de perfil ainda não têm uma rota de administração correspondente. Portanto, prontidão do banco e resposta HTTP da API não provam que um operador consegue entrar e executar o fluxo WMS.
+O perfil Supervisor e a conta foram provisionados somente no banco de desenvolvimento desta máquina; não fazem parte da carga fictícia, do repositório ou de um procedimento reproduzível. O bootstrap normal cria um administrador com `usuarios.gerenciar`, não um perfil Supervisor WMS. A criação de usuário aceita `profileIds` em `apps/api/src/auth/routes.ts`, mas o código não oferece uma rota para criar perfis e atribuir permissões. Em outro ambiente, será necessário provisionar o perfil e a conta de forma controlada.
 
-### URL inválida permanece salva
+### Validação e persistência da URL — corrigido
 
-Em `apps/mobile/src/app/index.tsx`, `saveApiSettings` chama `saveApiBaseUrl` antes de verificar a saúde do servidor. `apps/mobile/src/lib/api.ts` grava o valor no SecureStore imediatamente. Se a checagem falhar, a URL inacessível continua ativa e será carregada na próxima inicialização. A tela permite editar novamente, mas a persistência antes do teste pode confundir a recuperação. Sugestão: só confirmar a gravação após uma resposta válida, ou restaurar o endereço anterior quando a verificação falhar.
+`saveApiBaseUrl` agora testa `/health/ready` antes de persistir o novo endereço no SecureStore. Se a API, o banco ou o schema não estiverem prontos, o app restaura o endereço anterior. O APK release informado neste relatório foi reconstruído com essa correção.
 
 ### Protótipo web não usa o backend
 
@@ -76,8 +76,7 @@ O APK foi compilado e inspecionado, mas ainda falta instalação e teste real de
 
 ## Próximos passos sugeridos para inspeção
 
-1. Revisar a validação e a política de persistência da URL em `apps/mobile/src/app/index.tsx` e `apps/mobile/src/lib/api.ts`.
-2. Definir um procedimento seguro para criar perfil Supervisor e conta fictícia de demonstração, sem inserir credenciais no Git.
-3. Testar login, troca de senha, permissões e todo o recebimento com o APK em aparelho físico.
-4. Decidir se o túnel temporário é suficiente ou se a API e o MySQL devem migrar para hospedagem persistente.
-5. Exercitar `docker compose config`, build e inicialização da topologia antes de considerar a opção de hospedagem validada.
+1. Definir um procedimento seguro e reproduzível para criar o perfil Supervisor em uma nova base, sem inserir credenciais no Git.
+2. Testar no aparelho físico a configuração do servidor, login, permissões, agendamento e recebimento.
+3. Decidir se o túnel temporário é suficiente ou se a API e o MySQL devem migrar para hospedagem persistente.
+4. Exercitar `docker compose config`, build e inicialização da topologia antes de considerar a opção de hospedagem validada.

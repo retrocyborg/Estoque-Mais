@@ -42,9 +42,16 @@ export async function initializeApiBaseUrl(): Promise<string> {
 
 export async function saveApiBaseUrl(value: string): Promise<string> {
   const normalized = normalizeApiBaseUrl(value);
-  await SecureStore.setItemAsync(API_BASE_URL_KEY, normalized);
+  const previous = activeApiBaseUrl;
   activeApiBaseUrl = normalized;
-  return normalized;
+  try {
+    await checkApiHealth();
+    await SecureStore.setItemAsync(API_BASE_URL_KEY, normalized);
+    return normalized;
+  } catch (error) {
+    activeApiBaseUrl = previous;
+    throw error;
+  }
 }
 
 export class ApiConnectivityError extends Error {
@@ -233,7 +240,7 @@ async function readApiError(response: Response): Promise<Error> {
 }
 
 export async function checkApiHealth(): Promise<void> {
-  const response = await request('/health/live', { headers: { Accept: 'application/json' } });
+  const response = await request('/health/ready', { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`HTTP_${response.status}`);
   const body: unknown = await response.json();
   if (!body || typeof body !== 'object' || !('status' in body) || body.status !== 'ok') {
