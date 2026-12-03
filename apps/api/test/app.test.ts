@@ -20,6 +20,40 @@ test('GET /health/live reports that the process is alive', async (t) => {
   assert.deepEqual(response.json(), { status: 'ok' });
 });
 
+test('GET /health/ready requires both authentication and WMS schemas', async (t) => {
+  const checkedTables: string[] = [];
+  const database = {
+    async raw() { return [{ connection_ok: 1 }]; },
+    schema: { async hasTable(table: string) { checkedTables.push(table); return true; } },
+    async destroy() {},
+  } as unknown as Knex;
+  const app = buildApp(config, database);
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/health/ready' });
+
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), { status: 'ok', checks: { database: 'ok', schema: 'ready' } });
+  assert.ok(checkedTables.includes('usuario'));
+  assert.ok(checkedTables.includes('sessao_usuario'));
+  assert.ok(checkedTables.includes('saldo_estoque'));
+});
+
+test('GET /health/ready reports an incomplete authentication schema', async (t) => {
+  const database = {
+    async raw() { return [{ connection_ok: 1 }]; },
+    schema: { async hasTable(table: string) { return table !== 'evento_autenticacao'; } },
+    async destroy() {},
+  } as unknown as Knex;
+  const app = buildApp(config, database);
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/health/ready' });
+
+  assert.equal(response.statusCode, 503);
+  assert.deepEqual(response.json(), { status: 'unavailable', checks: { database: 'ok', schema: 'not_migrated' } });
+});
+
 test('Fastify exposes the configured database and closes its pool with the app', async () => {
   let destroyCalls = 0;
   const database = {

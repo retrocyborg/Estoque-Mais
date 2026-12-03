@@ -146,4 +146,4 @@ O contrato em evolução está em [`apps/api/openapi.yaml`](../../apps/api/opena
 
 ## Relação com o backlog
 
-Esta nota detalha **PLAT-02** no [[Desenvolvimento/Plano de desenvolvimento]] e seu plano em [[Desenvolvimento/Plano de implementação - Contrato da API]]. O contrato é pré-requisito para **DEV-003** (serviço Fastify) e **DEV-004** (cliente da API no React Native). PLAT-02 ainda está em implementação; endpoints operacionais e cartões DEV-003/DEV-004 não são marcados como concluídos por este trabalho.
+Esta nota detalha **PLAT-02** no [[Desenvolvimento/Plano de desenvolvimento]] e seu plano em [[Desenvolvimento/Plano de implementação - Contrato da API]]. O OpenAPI atual inclui autenticação PLAT-03 e contratos WMS planejados. O código da API e do app contém autenticação inicial local, mas os endpoints WMS descritos nesta nota não estão implementados. PLAT-02 segue em consolidação até validar os pontos A validar e registrar o aceite do contrato.

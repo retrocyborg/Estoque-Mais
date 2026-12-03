@@ -1,0 +1,76 @@
+{
+  "fixture": "estoque-mais-demo-master-data",
+  "classification": "FICTITIOUS_DEMO_ONLY",
+  "warning": "Synthetic examples. Do not load into a customer or production database.",
+  "company": {
+    "code": "DEMO-EMPRESA-01",
+    "name": "DEMO - Operação Logística Um",
+    "document": null
+  },
+  "depositants": [
+    { "code": "DEMO-DEP-ALFA", "name": "DEMO - Depositante Alfa", "document": null },
+    { "code": "DEMO-DEP-BETA", "name": "DEMO - Depositante Beta", "document": null }
+  ],
+  "warehouses": [
+    {
+      "code": "DEMO-ARM-01",
+      "name": "DEMO - Armazém Um",
+      "areas": [
+        { "code": "REC", "name": "DEMO - Recebimento", "type": "recebimento", "locations": ["REC-01"] },
+        { "code": "EST", "name": "DEMO - Armazenagem", "type": "armazenagem", "locations": ["A-01-01", "A-01-02"] },
+        { "code": "QUA", "name": "DEMO - Quarentena", "type": "quarentena", "locations": ["QUA-01"] }
+      ]
+    }
+  ],
+  "products": [
+    {
+      "depositantCode": "DEMO-DEP-ALFA",
+      "sku": "DEMO-SKU-001",
+      "description": "DEMO - Caixa organizadora pequena",
+      "baseUnit": "UN",
+      "tracksLot": true,
+      "tracksExpiration": false,
+      "tracksSerial": false,
+      "openingBalances": [
+        { "warehouseCode": "DEMO-ARM-01", "locationCode": "A-01-01", "lotCode": "DEMO-LOTE-001", "quantity": "24.000", "condition": "disponivel" }
+      ]
+    },
+    {
+      "depositantCode": "DEMO-DEP-ALFA",
+      "sku": "DEMO-SKU-002",
+      "description": "DEMO - Kit de proteção com validade",
+      "baseUnit": "CX",
+      "tracksLot": true,
+      "tracksExpiration": true,
+      "tracksSerial": false,
+      "openingBalances": [
+        { "warehouseCode": "DEMO-ARM-01", "locationCode": "A-01-02", "lotCode": "DEMO-LOTE-002", "manufacturedOn": "2026-10-01", "expiresOn": "2027-10-01", "quantity": "8.000", "condition": "disponivel" }
+      ]
+    },
+    {
+      "depositantCode": "DEMO-DEP-BETA",
+      "sku": "DEMO-SKU-003",
+      "description": "DEMO - Equipamento serializado de teste",
+      "baseUnit": "UN",
+      "tracksLot": true,
+      "tracksExpiration": false,
+      "tracksSerial": true,
+      "openingBalances": [
+        { "warehouseCode": "DEMO-ARM-01", "locationCode": "A-01-01", "lotCode": "DEMO-LOTE-003", "serialCode": "DEMO-SERIE-0001", "quantity": "1.000", "condition": "disponivel" },
+        { "warehouseCode": "DEMO-ARM-01", "locationCode": "A-01-01", "lotCode": "DEMO-LOTE-003", "serialCode": "DEMO-SERIE-0002", "quantity": "1.000", "condition": "disponivel" }
+      ]
+    },
+    {
+      "depositantCode": "DEMO-DEP-BETA",
+      "sku": "DEMO-SKU-004",
+      "description": "DEMO - Item separado para avaliação",
+      "baseUnit": "UN",
+      "tracksLot": true,
+      "tracksExpiration": false,
+      "tracksSerial": false,
+      "openingBalances": [
+        { "warehouseCode": "DEMO-ARM-01", "locationCode": "QUA-01", "lotCode": "DEMO-LOTE-004", "quantity": "2.000", "condition": "quarentena", "blockReason": "DEMO - exemplo de inspeção pendente" }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,8 @@ param(
     [switch]$SkipDependencyInstall,
     [ValidateSet('debug', 'release')]
     [string]$BuildType = 'release',
-    [string]$Architectures = 'armeabi-v7a,arm64-v8a,x86,x86_64'
+    [string]$Architectures = 'armeabi-v7a,arm64-v8a,x86,x86_64',
+    [string]$ApiBaseUrl = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,6 +22,18 @@ foreach ($architecture in $selectedArchitectures) {
 }
 if ($invalidArchitectures) { throw "Unsupported Android architecture(s): $($invalidArchitectures -join ', ')." }
 if (-not $selectedArchitectures) { throw 'At least one Android architecture is required.' }
+$normalizedApiBaseUrl = ''
+if (-not [string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
+    $parsedApiBaseUrl = $null
+    if (-not [Uri]::TryCreate($ApiBaseUrl.Trim(), [UriKind]::Absolute, [ref]$parsedApiBaseUrl) -or
+        $parsedApiBaseUrl.Scheme -ne 'https' -or
+        $parsedApiBaseUrl.AbsolutePath -ne '/' -or
+        $parsedApiBaseUrl.Query -or
+        $parsedApiBaseUrl.Fragment) {
+        throw 'ApiBaseUrl must be an HTTPS origin without path, query, or fragment.'
+    }
+    $normalizedApiBaseUrl = $parsedApiBaseUrl.GetLeftPart([UriPartial]::Authority).TrimEnd('/')
+}
 $sourceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $buildRoot = 'C:\t\m'
 $markerFile = Join-Path $buildRoot '.estoque-mobile-build-root'
@@ -93,6 +106,15 @@ try {
     & robocopy.exe $sourceRoot $buildRoot /E /COPY:DAT /R:2 /W:1 /NFL /NDL /NJH /NJS /NP /XD $excluded /XF (Join-Path $sourceRoot '.env')
     if ($LASTEXITCODE -gt 7) { throw "Could not stage the mobile project (robocopy exit $LASTEXITCODE)." }
     Copy-Item (Join-Path $sourceRoot '.env.example') (Join-Path $buildRoot '.env') -Force
+    if ($normalizedApiBaseUrl) {
+        $stagedEnvPath = Join-Path $buildRoot '.env'
+        $stagedEnv = [IO.File]::ReadAllText($stagedEnvPath)
+        $stagedEnv = [regex]::Replace($stagedEnv, '(?m)^EXPO_PUBLIC_API_BASE_URL=.*$', "EXPO_PUBLIC_API_BASE_URL=$normalizedApiBaseUrl")
+        $stagedEnv = [regex]::Replace($stagedEnv, '(?m)^ESTOQUE_DEMO_HTTP=.*$', 'ESTOQUE_DEMO_HTTP=false')
+        [IO.File]::WriteAllText($stagedEnvPath, $stagedEnv, [Text.UTF8Encoding]::new($false))
+        $env:EXPO_PUBLIC_API_BASE_URL = $normalizedApiBaseUrl
+        $env:ESTOQUE_DEMO_HTTP = 'false'
+    }
 
     $cmakeRoot = Join-Path $buildRoot 'cxx'
     if (Test-Path -LiteralPath $cmakeRoot) {
@@ -115,12 +137,34 @@ try {
 
     & $nodeExe $npmCli exec -- expo prebuild --platform android --clean
     if ($LASTEXITCODE -ne 0) { throw 'Expo Android prebuild failed.' }
+    if ($normalizedApiBaseUrl) {
+        $appManifestRoot = Join-Path $buildRoot 'android\app\src'
+        $androidNamespace = 'http://schemas.android.com/apk/res/android'
+        $toolsNamespace = 'http://schemas.android.com/tools'
+        foreach ($manifestPath in (Get-ChildItem -LiteralPath $appManifestRoot -Filter AndroidManifest.xml -Recurse)) {
+            $manifestDocument = [Xml.XmlDocument]::new()
+            $manifestDocument.PreserveWhitespace = $true
+            $manifestDocument.Load($manifestPath.FullName)
+            $applicationNode = $manifestDocument.SelectSingleNode('/manifest/application')
+            if (-not $applicationNode) { continue }
+            $applicationNode.RemoveAttribute('usesCleartextTraffic', $androidNamespace)
+            if ($applicationNode.GetAttribute('replace', $toolsNamespace) -eq 'android:usesCleartextTraffic') {
+                $applicationNode.RemoveAttribute('replace', $toolsNamespace)
+            }
+            $manifestDocument.Save($manifestPath.FullName)
+        }
+        $cleartextManifest = Get-ChildItem -LiteralPath $appManifestRoot -Filter AndroidManifest.xml -Recurse |
+            Select-String -Pattern 'android:usesCleartextTraffic\s*=\s*"true"' |
+            Select-Object -First 1
+        if ($cleartextManifest) { throw 'HTTPS demo builds must not enable Android cleartext traffic.' }
+    }
 
     $appGradle = Join-Path $buildRoot 'android\app\build.gradle'
     $gradleText = [IO.File]::ReadAllText($appGradle)
     if (-not $gradleText.Contains('buildStagingDirectory file("../../cxx")') -or
-        -not $gradleText.Contains('arguments "-DCMAKE_OBJECT_PATH_MAX=240"')) {
-        throw 'The Expo config plugin did not add the CMake path workarounds.'
+        -not $gradleText.Contains('arguments "-DCMAKE_OBJECT_PATH_MAX=240"') -or
+        -not $gradleText.Contains("pickFirsts += ['**/libworklets.so']")) {
+        throw 'The Expo config plugin did not add the CMake path and Worklets packaging workarounds.'
     }
 
     $codegenSource = Join-Path $buildRoot 'node_modules\@react-native\gradle-plugin\react-native-gradle-plugin\src\main\kotlin\com\facebook\react\tasks\GenerateAutolinkingNewArchitecturesFileTask.kt'

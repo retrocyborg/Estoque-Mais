@@ -118,6 +118,15 @@ export class AuthService {
     const idleExpiresAt = minutesAfter(now, IDLE_MS);
     const absoluteExpiresAt = minutesAfter(now, ABSOLUTE_MS);
     const sessionId = await this.database.transaction(async (trx) => {
+      // Serialize logins per account before counting active sessions. Locking an
+      // empty session result does not prevent concurrent inserts in InnoDB.
+      const lockedUser = await trx('usuario').select('id', 'senha_hash').where({
+        id: user.id, empresa_id: user.empresa_id, status: 'ativo',
+      }).forUpdate().first() as { id: string; senha_hash: string } | undefined;
+      if (!lockedUser || lockedUser.senha_hash !== user.senha_hash) {
+        throw new AuthServiceError(401, 'AUTHENTICATION_FAILED', 'A conta não está disponível.');
+      }
+
       const active = await trx('sessao_usuario')
         .select('id')
         .where({ empresa_id: user.empresa_id, usuario_id: user.id })

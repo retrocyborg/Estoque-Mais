@@ -4,6 +4,7 @@
   "description": "Protótipo demonstrativo do Estoque Mais; não operar estoque real",
   "main": "app_src/assets/index.html",
   "scripts": {
+    "test:web": "node --test tests/web-prototype.test.cjs",
     "start": "bash scripts/run_desktop.sh",
     "desktop": "bash scripts/run_desktop.sh",
     "build:apk": "bash scripts/build_apk.sh",

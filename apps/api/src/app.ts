@@ -7,6 +7,7 @@ import Fastify, {
 import type { Knex } from 'knex';
 import type { ApiConfig } from './config.js';
 import { registerAuthRoutes } from './auth/routes.js';
+import { registerInboundRoutes } from './wms/inbound-routes.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -35,6 +36,7 @@ function sendError(
 export function buildApp(config: ApiConfig, database?: Knex): FastifyInstance {
   const app = Fastify({
     bodyLimit: 1_048_576,
+    trustProxy: config.trustProxy ?? false,
     genReqId: () => randomUUID(),
     logger: config.nodeEnv === 'test'
       ? false
@@ -91,11 +93,13 @@ export function buildApp(config: ApiConfig, database?: Knex): FastifyInstance {
 
   app.get('/health/live', async () => ({ status: 'ok' as const }));
 
-  const requiredStockTables = [
+  const requiredSchemaTables = [
+    'usuario', 'perfil', 'permissao', 'usuario_perfil', 'perfil_permissao', 'usuario_depositante', 'sessao_usuario', 'auth_login_limiter', 'evento_autenticacao',
     'empresa', 'depositante', 'cliente', 'depositante_cliente', 'armazem',
     'depositante_armazem', 'area', 'endereco', 'produto', 'produto_excecao_lote',
     'codigo_barras', 'lote', 'numero_serie', 'saldo_estoque',
     'movimento_estoque', 'movimento_estoque_item',
+    'agendamento_recebimento', 'documento_agendamento', 'recebimento', 'item_recebimento', 'divergencia_recebimento', 'conferencia_recebimento', 'solicitacao_excesso_recebimento', 'tratativa_divergencia_recebimento', 'putaway_recebimento',
   ];
 
   app.get('/health/ready', async (request, reply) => {
@@ -108,10 +112,10 @@ export function buildApp(config: ApiConfig, database?: Knex): FastifyInstance {
 
     try {
       await app.db.raw('SELECT 1 AS connection_ok');
-      const stockSchemaReady = (await Promise.all(
-        requiredStockTables.map((table) => app.db!.schema.hasTable(table)),
+      const schemaReady = (await Promise.all(
+        requiredSchemaTables.map((table) => app.db!.schema.hasTable(table)),
       )).every(Boolean);
-      if (!stockSchemaReady) {
+      if (!schemaReady) {
         return reply.status(503).send({
           status: 'unavailable',
           checks: { database: 'ok', schema: 'not_migrated' },
@@ -132,6 +136,7 @@ export function buildApp(config: ApiConfig, database?: Knex): FastifyInstance {
   });
 
   registerAuthRoutes(app, config);
+  registerInboundRoutes(app);
 
   return app;
 }

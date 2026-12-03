@@ -15,6 +15,7 @@
     "db:migrate:latest": "node dist/db/migrate.js latest",
     "db:migrate:rollback": "node dist/db/migrate.js rollback",
     "db:migrate:list": "node dist/db/migrate.js list",
+    "db:seed:demo": "node --import tsx src/db/seed-demo.js",
     "auth:bootstrap": "node --import tsx src/auth/bootstrap-admin.ts",
     "openapi:lint": "redocly lint openapi.yaml",
     "test": "node --import tsx --test test/*.test.ts",

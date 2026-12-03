@@ -3,7 +3,7 @@ tipo: plano-de-validacao-tecnica
 status: parcial-implementado
 produto: Estoque Mais
 cartao: DEV-007
-atualizado_em: 2026-11-25
+atualizado_em: 2026-12-01
 ---
 
 # Plano de validação técnica — API
@@ -12,7 +12,7 @@ atualizado_em: 2026-11-25
 
 Definir uma rotina local, repetível e vinculada ao escopo real implementado da API. Esta primeira fatia cobre a fundação Fastify e o contrato OpenAPI; não substitui a estratégia integral proposta em [Qualidade de software](../../../estoque%20mais/Desenvolvimento/Qualidade%20de%20software.md).
 
-**Situação:** implementado parcialmente em `apps/api/`. O comando `npm run validate` executa, em sequência, testes automatizados, typecheck, build e lint OpenAPI, parando se uma etapa falhar. Ainda não existe pipeline CI nem validação dos fluxos WMS, banco ou operação no piloto.
+**Situação atual em 2026-12-01:** implementado parcialmente em `apps/api/`. O comando `npm run validate` executa testes automatizados, typecheck, build e lint OpenAPI. Os resultados e a contagem de testes registrados nesta nota são históricos; não foram executados ou recontados nesta atualização. A autenticação foi adicionada ao código depois das evidências de 2026-11-25, mas não há teste de autenticação/MySQL ponta a ponta na suíte observada. Não há pipeline CI nem validação de operações WMS ou operação no piloto.
 
 ## Rotina local
 
@@ -25,7 +25,7 @@ npm run validate
 
 | Verificação | Escopo atual | Evidência |
 |---|---|---|
-| Testes automatizados | Configuração e bootstrap executável válido/inválido, carregamento de `.env`, criação condicional do cliente Knex, inicialização Fastify com cliente real sem consulta SQL, fechamento do pool em sucesso, sinal e falha de bind, respostas `400`, `404`, `413`, `500`, comparação do estado de migrações sem escrita, disponibilidade exata e validação de alocação | Resumo do `node --test`; atualmente 41 testes |
+| Testes automatizados | Configuração, ciclo Fastify/Knex sem consulta MySQL, envelopes de erro, estado/empacotamento de migrações, disponibilidade e validação pura de alocação | Registro histórico de 41 testes em 2026-11-25; total atual não recontado. Não cobre integração da autenticação com MySQL, rotas WMS nem concorrência |
 | Typecheck | Fontes da API e arquivos de teste | Código de saída de `tsc --noEmit -p tsconfig.test.json` |
 | Build | Compilação TypeScript da API | Código de saída de `tsc -p tsconfig.json` |
 | Contrato OpenAPI | Validade estrutural do `openapi.yaml` via Redocly | Resultado de `redocly lint openapi.yaml` |
@@ -41,7 +41,7 @@ Executar verificações específicas separadamente também é permitido (`npm te
 | RF-018 — validação de reserva elegível | Testes unitários do módulo puro `src/domain/reservation-allocation.ts`; total alocado igual ao pedido e cada parcela dentro da disponibilidade | Validação implementada; seleção de posições, transação atômica e concorrência ainda não implementadas |
 | PLAT-02 — contrato da API | Lint OpenAPI e revisão documental das operações propostas | Em consolidação; aceite final depende dos pontos `A validar` e PLAT-03 |
 | QUA-02/QUA-03 — integridade transacional/idempotência | Nenhuma implementação ou teste de banco | Não implementado; depende do domínio, persistência e cartões de recebimento/reserva/expedição |
-| QUA-04 — autorização e isolamento | Nenhuma autenticação ou acesso a dados operacionais | Não implementado; depende de PLAT-03 e DEV-010/011 |
+| QUA-04 — autorização e isolamento | Autenticação/sessões locais existem; autorização de operações WMS e acesso a dados operacionais ainda não existem | Autorização WMS não implementada; depende de DEV-011B e testes de integração |
 | QA-001 — aceite operacional | Não há fluxos WMS funcionais | Não executado; depende das operações e dados correspondentes |
 
 ## Limites e próximas etapas

@@ -29,11 +29,24 @@ O acesso dos usuários internos aos dados é limitado aos depositantes autorizad
 - O acesso segue perfil e depositante, com negação por padrão. Escopo de empresa exige concessão explícita ao administrador e ações administrativas são auditadas.
 - Administrador gerencia usuários, perfis, cadastros e configurações; aprova bloqueios e ajustes somente se também tiver o papel de supervisor.
 - Supervisor opera os depositantes associados, distribui tarefas, aprova bloqueios e ajustes e cadastra representantes autorizados dos clientes. Não aprova a própria solicitação.
+- Time de agendamento administra agendamentos de recebimento e associa referências das NFs e comprovante; não confere nem movimenta estoque.
+- Time de produtos consulta relatórios, registra e acompanha tratativas de avarias/divergências com o depositante e atua em CT-e em fluxo próprio; não libera excesso nem ajusta saldo sem a permissão e aprovação correspondentes.
 - Operador executa tarefas atribuídas de recebimento, armazenagem, movimentação e picking, solicita bloqueios e registra ocorrências; não aprova ajustes, bloqueios ou aval em nome do cliente.
 - Conferente registra conferências e divergências, transcreve a decisão do representante autorizado e anexa a evidência; não decide pelo cliente nem aprova ajustes.
 - Auditor tem leitura somente nos depositantes atribuídos, sem movimentação ou aprovação. Cliente/depositante externo não tem conta ou portal no MVP.
 - O aval do cliente pode ser comprovado por e-mail, assinatura ou documento anexado.
 - A desativação do vínculo cliente-depositante exige aprovação do supervisor.
+
+**Regras aprovadas para recebimento no MVP inicial:**
+- Recebimento é agendado pelo time de agendamento e deve referenciar as NFs correspondentes e o comprovante de agendamento. O MVP não consulta automaticamente FocusNFe para essa validação.
+- O time de agendamento mantém o ciclo do agendamento; operador ou conferente atribuído registra a chegada e inicia o recebimento; o conferente mantém as contagens, recontagens e divergências sem sobrescrever observações anteriores.
+- A falta permanece pendente até segunda ordem, sem encerramento automático. O recebimento pode ser concluído registrando somente a quantidade fisicamente recebida, com a falta pendente vinculada.
+- O excesso fica segregado e bloqueado por padrão. O time de produtos pode solicitar sua destinação; o supervisor autoriza e registra a marcação para entrega. A retirada física e a baixa pertencem ao fluxo de expedição.
+- Avaria, suspeita de qualidade e produto divergente ficam bloqueados em um ou mais endereços de quarentena/gaiola configurados para o armazém, para tratativa com o depositante. A área pode ser compartilhada ou separada conforme o armazém.
+- Divergência de lote, validade, unidade ou série exige conferência; identidade não é substituída silenciosamente. Produto serializado mantém uma série por unidade, vinculada ao lote.
+- Recontagens, decisões, bloqueios, liberações e correções preservam ator, horário, motivo e evidência aplicável. Não há tolerância automática no primeiro fluxo.
+
+Matriz de permissões, transições e catálogo de motivos/evidências aprovados para o MVP inicial estão detalhados em [[Matriz de permissões do piloto]], [[Estados e transições do piloto - recebimento]] e [[Catálogo de motivos e evidências do piloto]].
 
 Portal do depositante, faturamento específico, configurações avançadas e gestão sofisticada de múltiplos depositantes permanecem fora do MVP até validação comercial e técnica. O tratamento de pedidos em andamento após a desativação do vínculo segue pendente em [[Modelo lógico e conceitual]].
 

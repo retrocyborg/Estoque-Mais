@@ -244,11 +244,14 @@ Reserva não é movimento físico. Separação pode mudar endereço e estado ope
 
 | Entidade | Campos principais | Regras iniciais |
 |---|---|---|
-| `recebimento` | `id` PK, `empresa_id` FK, `depositante_id` FK, `armazem_id` FK, `referencia_externa`, `status`, `previsto_em`, `iniciado_em`, `concluido_em` | o depositante deve estar habilitado no armazém; referência externa idempotente por depositante ? |
+| `agendamento_recebimento` | `id` PK, `empresa_id` FK, `depositante_id` FK, `armazem_id` FK, janela de data/hora/fuso, `status`, ator e timestamps | associa referências de uma ou mais NFs e comprovante de agendamento; mudanças após confirmação preservam histórico |
+| `documento_agendamento` | `id` PK, `agendamento_id` FK, tipo, referência fiscal ou metadados de anexo | comporta múltiplas NFs e o comprovante; arquivo em armazenamento privado, com referências e acesso controlado |
+| `recebimento` | `id` PK, `agendamento_id` FK, `empresa_id` FK, `depositante_id` FK, `armazem_id` FK, `referencia_externa`, `status`, `previsto_em`, `iniciado_em`, `concluido_em` | vinculado ao agendamento; depositante habilitado no armazém; confirmação idempotente |
 | `item_recebimento` | `id` PK, `recebimento_id` FK, `produto_id` FK, `quantidade_prevista`, `quantidade_recebida`, `lote_id` FK?, `regra_excecao_lote_id` FK?, `validade`?, `status` | lote obrigatório por padrão; ausência exige regra de negócio registrada |
 | `conferencia_recebimento` | `id` PK, `item_recebimento_id` FK, `usuario_id` FK, `quantidade`, `resultado`, `conferido_em` | preserva cada conferência; produto serializado exige lote e séries correspondentes |
+| `divergencia_recebimento` | `id` PK, `item_recebimento_id` FK, tipo, esperado, contado, diferença, estado, motivo, destino, responsável e timestamps | conserva cada divergência; falta fica pendente, excesso segregado e demais itens bloqueados conforme motivo; não ajusta saldo sozinha |
 
-Estados iniciais: `rascunho`, `aguardando`, `em_conferencia`, `com_divergencia`, `concluido`, `cancelado`.
+Estados do recebimento aprovados para o MVP inicial: `rascunho`, `aguardando`, `em_conferencia`, `com_divergencia`, `concluido`, `cancelado`. As transições e estados separados de agendamento/divergência estão em [[Estados e transições do piloto - recebimento]]. A falta pode permanecer pendente após a confirmação somente da quantidade fisicamente recebida; excesso, avaria, suspeita e produto divergente ficam bloqueados/segregados conforme o motivo e o endereço configurado.
 ### 2.6 Saída, separação e expedição
 
 | Entidade | Campos conceituais principais | Regras iniciais |
@@ -305,8 +308,8 @@ O aval do cliente é uma decisão operacional de conferência. A FocusNFe e os d
 
 ### Regras e condições de estoque
 
-- Quais motivos e evidências serão padronizados para bloqueio, desbloqueio, cancelamento, devolução e recusa do aval? Para bloqueio por avaria, validade ou inspeção, definir lista controlada e dados obrigatórios.
-- Quais tolerâncias operacionais se aplicam a peso, capacidade e divergências fiscais? Usar valores documentados, sem inferir limites genéricos.
+- Implementar os códigos e evidências aprovados em [[Catálogo de motivos e evidências do piloto]], incluindo apresentação na interface e retenção segura dos anexos.
+- Não há tolerância automática no MVP inicial; qualquer tolerância futura de peso, capacidade e divergência fiscal depende de regra documentada e dados reais, sem limites genéricos.
 
 ### Depositantes, clientes e acesso
 
@@ -327,12 +330,16 @@ O aval do cliente é uma decisão operacional de conferência. A FocusNFe e os d
 |---|---|
 | Administrador da empresa | Gerencia usuários, perfis, cadastros e configurações. Acesso amplo somente com concessão explícita de escopo empresa; ações administrativas são auditadas. Aprova bloqueios ou ajustes apenas se também tiver papel de supervisor. |
 | Supervisor | Opera os depositantes associados, distribui tarefas, aprova bloqueios e ajustes e cadastra representantes autorizados. Não aprova a própria solicitação. |
+| Time de agendamento | Cria, consulta, confirma e altera agendamentos; associa referências das NFs e comprovante. Não confere nem movimenta estoque. Alterações/cancelamentos deixam motivo e trilha. |
+| Time de produtos | Consulta relatórios, registra e acompanha tratativas de avarias/divergências com o depositante e atua em CT-e em fluxo separado. Não decide pelo depositante, não libera excesso nem ajusta saldo sem alçada e aprovação. |
 | Operador | Executa tarefas atribuídas de recebimento, armazenagem, movimentação e picking; solicita bloqueios e registra ocorrências. Não aprova ajustes, bloqueios ou aval em nome do cliente. |
 | Conferente | Registra conferências e divergências, transcreve a decisão do representante autorizado e anexa a evidência. Não decide pelo cliente nem aprova ajustes. |
 | Auditor | Leitura somente nos depositantes atribuídos, incluindo operações, aprovações e evidências; sem movimentação ou aprovação. |
 | Cliente/depositante externo | Sem conta ou portal no MVP. |
 
 A autorização deve ser verificada em cada consulta e operação pelo vínculo ativo `usuario_depositante`, salvo escopo de empresa explicitamente concedido ao administrador.
+
+Permissões detalhadas para os papéis do piloto, incluindo conferente, estão em [[Matriz de permissões do piloto]] e foram aprovadas para o MVP inicial em 2026-12-02.
 
 #### Decisões operacionais ainda necessárias
 

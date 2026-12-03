@@ -1,28 +1,33 @@
 # Estoque Mais Mobile
 
-Aplicativo React Native com Expo. A demonstração local funciona sem API, internet ou banco: o login, a sessão e o painel usam dados fictícios guardados no dispositivo. O formulário de acesso continua disponível para integração com a API.
+Aplicativo Expo/React Native com TypeScript. Inclui login conectado à API, persistência segura de sessão, troca obrigatória de senha e um fluxo operacional parcial de agendamentos e recebimento. O painel de estoque permanece demonstrativo e usa dados fictícios.
 
-## Requisitos e execução
+## Executar
 
-- Node.js 26 ou superior e npm 10 ou superior.
-- Instalar dependências com `npm ci`.
-- Para a demonstração offline, não é necessário configurar ou iniciar a API.
-- Para testar login online, copie `.env.example` para `.env`, ajuste `EXPO_PUBLIC_API_BASE_URL` e inicie a API em `apps/api/` com `npm run dev`.
-- Inicie o app em `apps/mobile/` com `npm start` e abra no Android pelo Expo Go/emulador. Esta configuração é mobile-first; uma versão web não foi configurada.
+- Requer Node.js 26 ou superior e npm 10 ou superior.
+- Instale dependências com `npm ci` neste diretório.
+- Inicie o projeto com `npm start` e abra no Android pelo Expo Go ou emulador.
+- A demonstração local abre sem API ou banco e usa dados fictícios. No fluxo conectado, uma contagem interrompida por timeout/falha de rede pode ser guardada no armazenamento privado do app. O envio é manual e só remove o rascunho após resposta da API. O conteúdo do rascunho não tem criptografia própria; validar proteção em repouso antes de usar dados reais.
 
-No emulador Android, configure `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:3001` e encaminhe a porta com `adb reverse tcp:3001 tcp:3001`. Para aparelho físico via USB, use o mesmo endereço e encaminhamento. Reinicie o servidor Expo após alterar `.env`; não exponha a API sem autenticação em rede compartilhada.
+## Conectar à API
 
-Na tela inicial, **Demonstração offline** abre o painel local sem enviar pedidos à API. A sessão demonstrativa pode ser retomada após fechar e abrir o app; encerre a sessão no painel para removê-la. O formulário **Entrar** ainda exige API conectada. O painel offline é ilustrativo e não grava operações de armazém.
+Configure `EXPO_PUBLIC_API_BASE_URL` em `.env` antes de iniciar o Expo. Emulador Android pode usar `http://127.0.0.1:3002` com `adb reverse tcp:3002 tcp:3002`. Em dispositivo físico, use o endereço IP local do computador e mantenha ambos na mesma rede. Reinicie o Expo após alterar a configuração.
 
-## Comandos de qualidade
+Para login, a API precisa estar iniciada, o banco precisa estar pronto, e deve existir empresa e conta ativa. As operações de recebimento também precisam de depositantes, armazéns, produtos e endereços autorizados. O bootstrap da primeira conta exige uma empresa ativa pré-cadastrada.
+
+## Fluxo conectado disponível
+
+Com uma sessão autenticada, o app lista agendamentos e cadastros autorizados, cria agendamento com janela/fuso, referências de NF e referência de comprovante, inicia recebimento, registra quantidade e motivo de divergência, endereça quantidades em posição de armazenagem ou quarentena e conclui após confirmação da API.
+
+O comprovante e as NFs são registrados como referências. Upload e armazenamento privado de anexos ainda não estão implementados. A tela de recebimento permite solicitar a destinação do excesso e, para perfil com permissão de supervisor, decidir entre marcar para entrega futura ou manter segregado; isso não substitui a expedição. Para divergências, o time de produtos pode registrar contatos e espera de retorno; conferente autorizado transcreve a decisão recebida do representante do depositante. O histórico não libera bloqueios nem movimenta saldo.
+
+## Limites do MVP
+
+O painel apresenta métricas e estoque fictícios, mesmo quando há login conectado; não consulta os saldos reais. Não há telas funcionais para cadastro de produtos, consulta real de saldos, armazenagem independente, movimentações, reservas, picking, expedição, inventário ou auditoria. Offline, somente a conferência de quantidade já aberta no app pode ser preservada como rascunho; início do recebimento, consulta, armazenagem/putaway e conclusão exigem API. O rascunho não autoriza movimento, não é sincronizado automaticamente e deve ser enviado explicitamente após reconexão. Não usar dados reais no dataset demonstrativo.
+
+## Qualidade e Android
 
 - `npm run lint`
 - `npm run typecheck`
-- `powershell -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 -ConfigureOnly -Architectures x86_64,arm64-v8a` para validar caminhos CMake/Ninja antes de compilar.
-- `powershell -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 -BuildType release` para gerar um APK independente, com o JavaScript incluído; acrescente `-Install` para instalar no emulador conectado. O APK de demonstração usa a chave de debug do Android e não é uma assinatura de produção.
-
-O script copia o app para a raiz curta e estável `C:\t\m`, instala dependências pelo lockfile e gera a pasta Android pelo Expo Prebuild. Um plugin Expo configura staging CMake fora de `build/` e `CMAKE_OBJECT_PATH_MAX=240`. No build temporário, o script encurta os diretórios de autolink do Gesture Handler, Safe Area Context, Reanimated, Worklets e Screens; não edita dependências no checkout. A etapa `-ConfigureOnly` exclui a compilação CMake de Worklets, grava o log e mede o caminho absoluto completo de cada objeto do Ninja antes de permitir uma compilação. Os logs e artefatos ficam em `C:\t\m`. É necessário ter `C:\t` disponível e permissão de escrita nele. O padrão compila as quatro ABIs; para testar apenas no emulador x86_64, use `-Architectures x86_64`. A variante `debug` espera o Metro em execução; use `release` para instalar e abrir sem computador/API de desenvolvimento.
-
-## Limites
-
-O health check só indica que o processo Fastify respondeu. Não comprova conexão ao banco, autenticação, autorização, rotas WMS nem segurança operacional. A demonstração offline não comprova persistência nem executa operações WMS; operações reais continuam dependendo do servidor.
+- APK release demonstrativo: `powershell -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 -BuildType release`
+- `npm audit --omit=dev` mantém três advisories moderados transitivos em `@expo/fingerprint`/`minimatch`; `npm audit fix --force` propõe downgrade incompatível do Expo e não foi aplicado.

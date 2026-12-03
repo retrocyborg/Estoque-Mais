@@ -3,7 +3,7 @@ tipo: plano-de-implementacao
 status: em-andamento
 produto: Estoque Mais
 cartao: PLAT-02
-atualizado_em: 2026-11-25
+atualizado_em: 2026-12-01
 ---
 
 # Plano de implementação — contrato da API (PLAT-02)
@@ -12,7 +12,7 @@ atualizado_em: 2026-11-25
 
 Consolidar e validar o contrato REST entre o aplicativo React Native e a API Fastify, mantendo o OpenAPI em `apps/api/openapi.yaml` como especificação versionada. O contrato deve orientar a implementação sem antecipar regras de domínio ainda abertas.
 
-**Estado:** em implementação. A matriz das três operações foi registrada e o OpenAPI foi ampliado com schemas, parâmetros, exemplos e erros. O lint passou com Node 26.13.1; o aceite final de PLAT-02 continua pendente das validações de domínio e da dependência de autenticação PLAT-03.
+**Estado atualizado em 2026-12-01:** contrato em consolidação. O OpenAPI contém as rotas de autenticação implementadas localmente e contratos para saldo, confirmação de recebimento e reserva. PLAT-03 foi aceito; isso remove a dependência decisória de autenticação, mas não finaliza PLAT-02. As rotas WMS seguem apenas no contrato, e o aceite final depende de validar regras de domínio e pontos A validar. A execução de lint registrada abaixo é histórica e não foi repetida nesta atualização.
 
 ## Referências e limites
 
@@ -28,12 +28,12 @@ Consolidar e validar o contrato REST entre o aplicativo React Native e a API Fas
 | Ordem | Etapa | Trabalho e entrega | Critério de saída |
 |---|---|---|---|
 | 1 | Confirmar escopo e fontes | Listar operações do MVP cobertas pelo contrato e mapear cada campo/regra às fontes canônicas. Marcar lacunas sem inferir comportamento. | **Registrado** na matriz da nota [[Contrato inicial da API]]; perfil de conclusão do recebimento e alocação automática de reserva seguem `A validar`. |
-| 2 | Fechar convenções compartilhadas | Consolidar versionamento `/api/v1`, JSON, nomes, datas/fuso, identificadores, envelope de erro, códigos HTTP, `requestId` e limites de corpo. | Envelope, `requestId`, limite JSON de 1 MiB e respostas atuais 400/404/413/500 conferem com a fundação. 401/403/409 são requisitos contratuais ainda não implementados. |
+| 2 | Fechar convenções compartilhadas | Consolidar versionamento `/api/v1`, JSON, nomes, datas/fuso, identificadores, envelope de erro, códigos HTTP, `requestId` e limites de corpo. | Envelope, `requestId`, limite JSON de 1 MiB e respostas da fundação estão documentados. Autenticação já implementa respostas próprias 401/403/409; semântica e autorização das operações WMS continuam contrato, não comportamento implementado. |
 | 3 | Refinar consulta de saldo | Derivar filtros e campos da posição de estoque: empresa/depositante/armazém/endereço/produto/lote/série/condição conforme escopo autorizado e regras aplicáveis. Definir ordenação determinística e paginação. | **Proposta documentada:** paginação 1/50, máximo 100, ordenação crescente pelas dimensões da posição. Validar carga do piloto. Escopo não é concedido por filtro; disponibilidade é calculada e limitada a zero ou mais. |
 | 4 | Refinar confirmação de recebimento | Definir se a operação confirma um recebimento previamente conferido ou também recebe dados de confirmação; especificar caminho, cabeçalhos, corpo, resposta idempotente e erros de estado. | **Proposta documentada:** sem corpo; comando confirma dados de conferência persistidos. O endpoint descreve atomicidade e erros; perfil autorizado e divergências precisam de validação de domínio. |
 | 5 | Refinar criação de reserva | Identificar a referência autorizada (item de pedido ou outra entidade aprovada), quantidade e dimensões necessárias; definir conflitos e resposta de repetição idempotente. | **Registrado:** sucesso lista reservas por posição e soma à quantidade solicitada; conflito não confirma alocação parcial. Alocação automática/manual, seleção de séries e detalhes de concorrência continuam `A validar`. |
 | 6 | Definir padrões transversais ainda pendentes | Propor e registrar limites de paginação, ordenação, precisão/unidade de quantidades, formato dos IDs, enumerações de estado e comportamento para chave idempotente repetida com payload diferente. | Cada proposta está aprovada com justificativa ou permanece explicitamente `A validar`, com dependência e responsável/etapa de resolução indicados. |
-| 7 | Incorporar autenticação quando houver decisão | Após PLAT-03, documentar esquema OpenAPI, requisitos por operação e respostas `401`/`403`; reativar a regra Redocly `security-defined`. Até lá, não declarar o contrato seguro para uso operacional. | Mecanismo corresponde à decisão PLAT-03 e todas as operações protegidas declaram requisitos coerentes. |
+| 7 | Incorporar autenticação decidida | Atualizar OpenAPI com bearer e rotas iniciais de autenticação conforme PLAT-03; conferir segurança por operação e regras do lint. | Rotas de autenticação constam no contrato; rotas WMS continuam planejadas. Rever lacunas e confirmar se security-defined pode ser reativada sem estabilizar indevidamente contratos A validar. |
 | 8 | Completar OpenAPI e exemplos | Atualizar `apps/api/openapi.yaml` com parâmetros, schemas, required/nullable, limites, respostas e exemplos de sucesso, validação, não autenticado, sem escopo/permissão e conflito. | **Rascunho atualizado e lintado** para as três operações, com exemplos e extensão provisória de autenticação requerida. |
 | 9 | Validar e sincronizar documentação | Executar lint OpenAPI e revisão cruzada do contrato com a nota e plano; registrar comandos, versões, resultado e pendências. Atualizar [[Contrato inicial da API]] e esta nota por readback. | Lint passou; documentação foi sincronizada e lida de volta. Aceite final de PLAT-02 permanece pendente das validações de domínio, PLAT-03 e decisões marcadas `A validar`. |
 
@@ -41,13 +41,13 @@ Consolidar e validar o contrato REST entre o aplicativo React Native e a API Fas
 
 | Ponto | Situação atual | Tratamento neste plano |
 |---|---|---|
-| Autenticação e ciclo de sessão | `A validar` em PLAT-03 | Dependência explícita. O contrato pode evoluir sem fechar mecanismo; requisitos de segurança ficam registrados e a regra de lint é reativada após decisão. |
+| Autenticação e ciclo de sessão | PLAT-03 aceito; código local na API e cliente de login no app | Contrato de autenticação atualizado. Validar implementação integrada; aceite não decorre apenas da decisão nem do OpenAPI. |
 | Campos de domínio e restrições | Dependem de requisitos e modelo lógico | Derivar das fontes canônicas; qualquer conflito ou ausência vira `A validar`, sem completar por conveniência técnica. |
 | Paginação, limites e ordenação | Proposta inicial: página 1, limite padrão 50/máximo 100, ordenação crescente pelas dimensões da posição | Não está estabilizada; confirmar com carga representativa do piloto antes de publicar contrato estável. |
 | Chave de idempotência | Obrigatória nos comandos de estoque; retenção e colisão ainda pendentes | Definir escopo da chave, janela de retenção, armazenamento e resposta a payload divergente em conjunto com transação e persistência (DEV-005/implementação transacional). |
 | Revisão do fluxo de confirmação de recebimento | Matriz e OpenAPI agora propõem comando sem corpo sobre conferências persistidas | Confirmar perfil com permissão de finalização e transição permitida quando há divergência. |
 | Política de alocação da reserva | Endereço/lote podem restringir a posição; seleção automática não está descrita no domínio | Validar política de seleção antes de estabilizar entrada e resultado da operação. |
-| Contrato versus implementação | Só `GET /health/live` está implementado | Não criar rotas de negócio como parte da conclusão documental de PLAT-02. |
+| Contrato versus implementação | Health checks e rotas de autenticação estão no código; operações WMS permanecem somente no OpenAPI | Não tratar contrato WMS como endpoint funcional; implementar e validar em cartões próprios. |
 
 ## Critérios de aceite de PLAT-02
 

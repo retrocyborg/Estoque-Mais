@@ -1,7 +1,9 @@
-const CACHE_NAME = 'estoquemais-cache-v1';
+const CACHE_NAME = 'estoquemais-cache-v3';
 const ASSETS = [
   './',
   './index.html',
+  './styles.css',
+  './app.js',
   './manifest.json',
   './icon.png'
 ];

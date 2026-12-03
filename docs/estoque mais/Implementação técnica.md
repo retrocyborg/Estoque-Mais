@@ -1,129 +1,61 @@
 ---
 tipo: implementacao-tecnica
-status: esboco-tecnico
+status: mvp-tecnico-parcial; piloto-A-validar
 produto: Estoque Mais
+atualizado_em: 2026-12-03
 ---
 
 # Implementação técnica
 
-## Objetivo
+## Estado observado
 
-Esta nota registra a stack tecnológica atualmente escolhida e as decisões técnicas necessárias para transformar o [[Estoque Mais - visão geral]] em um WMS mobile para pequenos e médios operadores logísticos. As decisões abaixo são uma base de implementação, não uma comprovação de arquitetura pronta. As definições canônicas de produto e implantação estão em [[Decisões vigentes]].
+| Frente | Implementado | Limite atual |
+|---|---|---|
+| PWA demonstrativa | HTML/CSS/JavaScript; formulários locais para cadastros; `localStorage`; service worker | Dados e perfis são locais/fictícios; não autentica, não compartilha com API e não registra operações WMS |
+| API | Fastify/TypeScript, autenticação/sessões, administração inicial de contas, Knex/mysql2, migrações, autorização WMS por permissão e depositante, recebimento, saldo físico e decisão auditada de destinação de excesso | Cadastro geral, tratativas de avaria/produto, anexos, reservas e importação controlada de saldo ainda incompletos |
+| App móvel | Expo Router/React Native/TypeScript; login e token em SecureStore, rascunhos de conferência em AsyncStorage, restauração/logout, demonstração offline e envio manual idempotente | Conteúdo dos rascunhos sem criptografia própria; validar proteção em repouso, UX e recuperação Android antes de dados reais |
+| Persistência | Dez migrações no código e aplicadas ao schema `teste` em MySQL 8.4.8; inclui histórico append-only de conferência, excesso e tratativas | Backup/restauração e recuperação parcial ainda pendentes |
 
-## Estado verificado do repositório
+## Validação em 2026-12-03
 
-O código em `app_src/assets/index.html` continua sendo um protótipo monolítico HTML/CSS/JavaScript, servido pelo navegador e empacotado em uma casca Android. A seleção de perfil é simulada; não há autenticação ou autorização no servidor. O estado de demonstração fica no `localStorage` do navegador. `apps/api/` contém a fundação Fastify em TypeScript com `GET /health/live`, além de configuração inicial Knex/mysql2 e runner de migrações. Não há schema de domínio, conexão MySQL verificada, autenticação ou regras WMS persistidas; nenhum endpoint usa o banco. O aplicativo React Native ainda não existe neste repositório. A fatia DEV-005 está parcial e seu estado/evidências estão em [[Desenvolvimento/Plano de ação - Persistência Knex e MySQL]].
+- API: 56 testes aprovados, zero falhas e dois testes MySQL opt-in ignorados; a integração WMS passou separadamente em schema descartável.
+- API: typecheck, build e integridade de nove migrações passaram; lint OpenAPI sem avisos.
+- API em execução local: `/health/live` e `/health/ready` responderam HTTP 200; processo encerrado após verificação.
+- MySQL `teste`: nove migrações aplicadas, nenhuma pendente ou sem arquivo; seed gerou 1 empresa, 2 depositantes, 1 armazém, 3 áreas, 4 endereços, 4 produtos e 5 saldos fictícios. Reexecução não alterou registros.
+- OpenAPI: contrato atualizado às rotas implementadas; lint passou sem avisos.
+- Mobile: lint/typecheck e build debug passaram; o APK fat foi criado em `C:\t\m\android\app\build\outputs\apk\debug\app-debug.apk` para arm64-v8a/x86_64. Nenhum dispositivo conectado para instalação/execução; três advisories moderados transitivos do Expo permanecem.
 
-`bd_01.sql` contém somente um schema legado com a tabela `produtos`; não representa o modelo lógico aprovado nem fornece trilha de movimentos, reservas, escopo por depositante, concorrência ou idempotência. Os dados e ações apresentados pela interface são demonstrações, não evidência de implementação dos requisitos. O protótipo não deve receber dados reais ou ser usado para operar estoque.
+## API implementada
 
-Esta distinção é obrigatória nos documentos e na interface: **decidido** descreve o alvo aprovado; **implementado** exige código correspondente; **verificado** exige evidência de validação; itens propostos e ainda sem evidência permanecem pendentes ou `A validar`.
+- Saúde: `GET /health/live` e `GET /health/ready`.
+- Autenticação: login, sessão, logout, troca obrigatória de senha e administração básica de usuários.
+- Catálogo para recebimento: leitura de depositantes, armazéns, produtos e endereços no escopo autorizado.
+- Agendamento: janela/fuso, referências de NF e referência de comprovante.
+- Recebimento: iniciar, consultar, conferir contagem, registrar motivos de divergência, putaway idempotente, solicitar decisão de excesso, marcar para entrega futura ou manter segregado e concluir após endereçar toda quantidade física.
+- Estoque: consulta de saldo físico por produto/endereço/condição; não calcula disponibilidade líquida após reservas.
+- Produto: lote obrigatório por padrão; validade e série configuradas na política do produto e verificadas no fluxo.
 
-## Decisões vigentes
+O usuário autenticado fornece empresa/ator; consultas e comandos aplicam permissão e escopo por depositante no servidor. Administrador com `usuarios.gerenciar` tem escopo amplo dentro da empresa. A matriz completa de papéis do piloto ainda não está aplicada.
 
-- **Produto:** WMS mobile-first; React Native integra o núcleo da execução.
-- **Implantação inicial:** ambiente do cliente, de forma reproduzível.
-- **Piloto sem compra inicial:** usar dispositivos, servidor/rede e armazenamento de backup que já existam e sejam autorizados; limitar a homologação aos aparelhos usados no piloto.
-- **Conectividade:** operações que alteram estoque exigem conexão. Ações não enviadas ficam como rascunho; não usar saldo em cache nem confirmar offline. Reenvio usa idempotência.
-- **Backup:** cópia automática diária em armazenamento separado já disponível; ensaio de restauração antes e durante a operação. Retenção, RPO/RTO e responsáveis serão definidos para cada ambiente.
-- **Depositante no MVP:** entidade de domínio com separação mínima de dados, permissões e saldos; recursos avançados permanecem posteriores.
-- **Integração fiscal:** FocusNFe selecionada para prova técnica, ainda não implementada ou homologada.
-- **Migração:** somente cadastros necessários e saldo inicial; sem histórico de movimentos no MVP.
+## App móvel e modo offline
 
-## Stack definida
+O app usa `EXPO_PUBLIC_API_BASE_URL`, `expo-secure-store` para sessão, AsyncStorage para rascunhos, e a API para login e recebimento. No modo local de demonstração, abre painel com identidade, métricas e itens fictícios. No fluxo conectado, uma contagem de item já carregado pode ser preservada localmente quando há timeout/falha de rede, marcada como não enviada e reenviada manualmente com a mesma chave idempotente. A API registra histórico append-only e rejeita reutilização da chave com payload diferente. Isso não confirma estoque: putaway e conclusão continuam online-only. Os rascunhos não têm criptografia própria. O painel não consulta saldos reais mesmo com sessão conectada.
 
-- **Front-end mobile:** React Native.
-- **API e regras de negócio:** Fastify executado em Node.js, com TypeScript.
-- **Acesso a dados e migrações:** Knex com `mysql2`.
-- **Banco de dados:** MySQL com tabelas InnoDB.
+Para demo em Android na mesma LAN, a API deve ouvir na interface de rede, o firewall deve liberar a porta local e o app deve usar o IP do computador. Acesso externo requer domínio, HTTPS, proxy, gestão de segredos e topologia ainda não aprovados.
 
-A stack atende à decisão de que o mobile faz parte do núcleo do WMS, e não é apenas uma interface complementar. Os fluxos de recebimento, armazenagem, movimentação, inventário, picking e expedição devem ser executáveis no local da operação, conforme o escopo funcional de [[Requisitos]].
+## Pendências técnicas e operacionais
 
-## Diretrizes arquiteturais
+- Rotas/telas autenticadas de cadastro WMS e atribuição de papéis granulares.
+- Expedição/baixa física do excesso marcado para entrega permanece fora do fluxo implementado.
+- Tratativa de avaria, suspeita e produto divergente com decisão do depositante, evidência e histórico.
+- Upload privado de NFs e comprovantes com validação, acesso, retenção e download.
+- Importação de saldo inicial com staging/dry run, aprovação do arquivo, idempotência e reconciliação.
+- Disponibilidade líquida integrada a reservas e bloqueios quantitativos.
+- Validar no Android persistência de rascunho após fechamento do app, múltiplos rascunhos, reconexão, timeout após commit no servidor, expiração/limpeza e UX sem duplicação; nenhuma movimentação pode ocorrer sem confirmação online.
+- Atualização do OpenAPI e validação visual Android/piloto.
+- TLS/topologia de implantação, backup/restauração, recuperação de falha de migração, dispositivos, métricas e aceite operacional.
+- Integração fiscal FocusNFe/CT-e e validação comercial permanecem fora da fatia implementada.
 
-- O back-end Fastify deve concentrar regras de negócio, validações, permissões e auditoria.
-- O aplicativo React Native consome a API REST por HTTPS; não acessa o banco diretamente.
-- Somente a API acessa o MySQL; Knex/mysql2 executa consultas e migrações.
-- O MySQL deve manter a consistência transacional dos saldos e das movimentações.
-- O React Native deve oferecer fluxos guiados, leitura de códigos, feedback de validação e tratamento explícito de falhas de conectividade.
-- O modelo deve suportar separação mínima entre clientes, armazéns e depositantes desde o MVP, conforme [[Decisões vigentes]].
-- A arquitetura deve permitir importação controlada de dados e evolução para integrações, sem transformar cada implantação em uma customização isolada.
+## Fontes de produto
 
-Essas diretrizes respondem aos principais riscos técnicos registrados em [[Pontos Atacados e Respostas]], especialmente confiabilidade do saldo, operação mobile, migração, segurança e evolução do produto.
-
-## Integração fiscal: FocusNFe
-
-O primeiro escopo aprovado é a **consulta de CT-e emitido** pela FocusNFe, usando a referência do documento. Emissão, cancelamento e consulta de CT-e recebido ficam fora deste escopo. A consulta de CT-e emitido retorna status como `processando_autorizacao`, `autorizado`, `cancelado` e `erro_autorizacao`, conforme a documentação da [operação de consulta da FocusNFe](https://doc.focusnfe.com.br/reference/consultar_cte_cte_os).
-
-O domínio deve mapear os status do provedor para estados fiscais internos, preservando o valor original e `status_sefaz`/`mensagem_sefaz` quando disponíveis. Erro de autenticação, conectividade, timeout ou recurso não encontrado é falha da consulta/integração, e não deve ser registrado como rejeição ou cancelamento fiscal do CT-e. Registrar identificador interno, referência, status retornado, tentativas e dados de reconciliação. Credenciais permanecem protegidas no back-end. Falhas são rastreáveis e reprocessáveis sem criar movimentos duplicados. Estado fiscal não se confunde com aval operacional ou baixa física e não bloqueia expedição por padrão; eventual gate será definido por fluxo. Integração ainda não implementada ou homologada.
-
-## Decisões ainda pendentes
-
-### Back-end
-
-- autenticação, ciclo de sessão, revogação, recuperação e armazenamento seguro no aplicativo;
-- detalhes finais do contrato REST/OpenAPI, validação e tratamento uniforme de erros;
-- estratégia de filas e processamento assíncrono, caso os fluxos exijam.
-
-Fastify, REST, TypeScript, Knex/mysql2 e migrações Knex estão definidos para orientar o protótipo inicial. A fundação Fastify e a configuração inicial do cliente/migrações estão implementadas parcialmente; contrato OpenAPI, conexão e schema físico MySQL, autenticação, autorização e regras WMS seguem em refinamento e não indicam implementação operacional concluída.
-
-### Aplicativo mobile
-
-- estratégia de navegação e gerenciamento de estado;
-- biblioteca de leitura de código de barras;
-- armazenamento local de rascunhos não confirmados e política de expiração/limpeza;
-- matriz exata de dispositivos e versões homologados no piloto.
-
-Operações de estoque não serão gravadas offline; saldo em cache não pode autorizar reserva ou movimentação.
-
-### Dados e operação
-
-- modelo de entidades e eventos de estoque;
-- idempotência, concorrência e prevenção de movimentações duplicadas;
-- isolamento entre clientes e depositantes;
-- política de auditoria e retenção;
-- backup, restauração e recuperação de desastre.
-
-### Infraestrutura
-
-- automatizar instalação/atualização local e documentar pré-requisitos do ambiente existente;
-- medir CPU, memória, armazenamento e rede com carga representativa antes de recomendar dimensionamento;
-- definir local de backup separado, retenção, RPO, RTO, responsável e rotina de restauração;
-- definir autenticação, autorização, gestão de sessões, observabilidade, logs, métricas e alertas;
-- estabelecer suporte e atualização do aplicativo sem exigir compra de hardware no piloto.
-
-## Arquitetura mínima a validar
-
-1. O React Native prepara e envia a operação ao serviço Fastify em Node.js; até a confirmação do servidor, ela não é considerada concluída.
-2. O back-end autentica o operador e valida a transação.
-3. O MySQL grava a movimentação de forma transacional e auditável.
-4. O back-end recalcula ou consulta o saldo conforme regras de domínio.
-5. O aplicativo recebe confirmação ou erro acionável.
-6. Exceções ficam disponíveis para reconciliação e análise operacional.
-
-Esse fluxo é uma hipótese de arquitetura conceitual. Deve ser validado com testes de concorrência, falhas de rede, duplicidade de requisições, saldo negativo, inventário e restauração.
-
-## Critérios técnicos iniciais
-
-- nenhuma movimentação confirmada sem identificação do operador, horário, origem, destino, produto e quantidade;
-- operações repetidas não devem duplicar movimentações;
-- alterações críticas devem ser auditáveis;
-- dados de um cliente não devem ser expostos a outro;
-- erros de conectividade devem ser compreensíveis e recuperáveis;
-- migrações devem permitir validação, reconciliação e rollback, conforme [[Requisitos]];
-- o desempenho deve ser medido em dispositivos e redes representativos do galpão.
-
-## Limites atuais
-
-A escolha de React Native, Fastify, Node.js, TypeScript, Knex e MySQL não define, sozinha, segurança, escalabilidade, disponibilidade ou custo de implantação. O MVP não suporta gravação de operações de estoque offline; conectividade degradada conserva apenas rascunhos não confirmados. Capacidade e desempenho dependem de medição no ambiente e nos dispositivos do piloto. A proposta de valor continua sendo uma hipótese a validar em operação real, conforme [[Proposta de valor]].
-
-## Próximas validações
-
-1. Fechar as decisões técnicas pendentes de API, persistência, autenticação e migrações, mantendo a arquitetura aprovada React Native + Node.js + MySQL.
-2. Derivar esquema físico e migrações do modelo lógico aprovado, começando por empresa, usuário/perfil/permissão, depositante, cliente, armazém/endereço, produto/lote/série, posição/saldo, reserva, bloqueio, movimento e auditoria. Revisar chaves, índices, tipos e estratégia concorrente antes de tratar o esquema como definitivo.
-3. Implementar autenticação e autorização no servidor com negação por padrão e escopo por depositante; remover a seleção livre de perfil como mecanismo de acesso.
-4. Implementar transação de movimento e projeção de saldo, saldo não negativo, disponibilidade calculada e idempotência. Verificar concorrência e reenvio antes de habilitar qualquer operação real.
-5. Entregar fatias verticais, nesta ordem: recebimento com divergência; putaway/movimentação; reserva e picking; conferência, aval autorizado e evidenciado; expedição integral com baixa única; inventário/recontagem/ajuste; bloqueios, devoluções e relatórios.
-6. Implementar instalação local, cópia diária em armazenamento separado, ensaio de restauração e importação controlada de cadastros/saldo de abertura antes de qualquer piloto com saldo real.
-7. Fazer a prova técnica de consulta de CT-e emitido somente conforme o escopo aprovado, separada do aval operacional e da baixa física.
-
-Cada fatia deve ligar requisito, regra, autorização, evento de auditoria, cenário de validação e evidência. Até essa evidência existir, o requisito permanece não verificado; builds e telas de demonstração não provam conformidade.
+As regras e decisões aprovadas continuam em [[Decisões vigentes]], [[Requisitos]], [[Modelo lógico e conceitual]], [[Desenvolvimento/Matriz de permissões do piloto]] e [[Desenvolvimento/Plano de execução do piloto - recebimento e saldo]]. Esta nota descreve o checkout; não aprova mudanças de domínio nem declara aceite de campo.

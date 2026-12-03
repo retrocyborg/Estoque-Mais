@@ -18,6 +18,13 @@ test('readConfig accepts a valid explicit configuration', () => {
   });
 });
 
+test('readConfig accepts only numeric trusted proxy IPs and CIDRs', () => {
+  assert.deepEqual(readConfig({ TRUST_PROXY: '172.30.0.0/24,127.0.0.1' }).trustProxy, ['172.30.0.0/24', '127.0.0.1']);
+  for (const value of ['*', 'true', 'proxy.internal', '172.30.0.0/24,']) {
+    assert.throws(() => readConfig({ TRUST_PROXY: value }));
+  }
+});
+
 test('readConfig rejects invalid port, host, and environment values', () => {
   for (const env of [
     { PORT: '0' },

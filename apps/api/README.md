@@ -1,51 +1,55 @@
-﻿# Estoque Mais API
+# Estoque Mais API
 
-Fundação Fastify em TypeScript. PLAT-03 foi aceito; a autenticação e o ciclo inicial de sessão estão implementados. As rotas operacionais WMS ainda não estão implementadas.
+API Fastify/TypeScript com autenticação, persistência MySQL por Knex e um recorte operacional de recebimento. O app móvel acessa o banco somente por esta API.
 
-## Requisitos
+## Requisitos e instalação
 
-- Node.js 26 (`.node-version`; pacote requer `>=24.7.0` por usar Argon2id nativo).
-- npm 10 ou superior (`engine-strict` ativo).
+- Node.js 26 e npm 10 ou superior.
+- Execute `npm ci` e os demais comandos dentro de `apps/api/`.
+- `npm run dev` inicia em modo observação; `npm start` inicia o build atual.
 
-Execute os comandos dentro de `apps/api/`.
+## Banco de dados
 
-## Instalação
+Copie `.env.example` para `.env` e configure `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` e `DB_PASSWORD`. Defina também `AUTH_RATE_LIMIT_SECRET` com 32 bytes aleatórios codificados em base64url (43 caracteres). Não compartilhe nem versione credenciais.
 
-```powershell
-npm ci
-npm run dev
-```
-
-`npm run build` compila o serviço e verifica as migrações. `npm run typecheck` faz a checagem TypeScript. `npm run openapi:lint` valida o contrato com uma versão suportada do Node.js. `npm test` executa a suíte existente.
-
-## Banco e migrações
-
-Copie `.env.example` para `.env` e configure uma base de desenvolvimento identificada, com conta dedicada e permissões mínimas. Gere `AUTH_RATE_LIMIT_SECRET` com 32 bytes aleatórios em base64url (43 caracteres), diferente em cada ambiente. Nunca adicione credenciais ao Git ou ao chat.
-
-`GET /health/ready` executa `SELECT 1` e verifica as tabelas centrais; não aplica DDL. Com build pronto:
+Comandos disponíveis após configurar e compilar:
 
 ```powershell
+npm run build
 npm run db:check
 npm run db:migrations:verify
 npm run db:migrate:list
 npm run db:migrate:latest
 ```
 
-As migrações `202611250001` a `202611260004` criam a base física atual, incluindo usuário, perfil, permissões, escopo por depositante, sessão opaca, limitadores e eventos de autenticação. Requer MySQL 8.0.16 ou superior. Nenhuma migração é aplicada ao iniciar o serviço.
+`GET /health/ready` verifica conectividade e presença do schema; não executa DDL. As migrações só são aplicadas pelo runner. É necessário MySQL 8.0.16 ou superior.
 
-## Primeiro administrador
+### Demonstração online
 
-Após aplicar as migrações e configurar `.env`, execute `npm run auth:bootstrap` em um terminal interativo. O comando solicita CNPJ, nome, e-mail e senha sem eco; senha não é aceita por argumento ou pipe. Cria apenas o primeiro perfil `usuarios.gerenciar` da empresa e exige troca de senha no primeiro login. Não há cadastro público ou recuperação por e-mail.
+O `Dockerfile`, `compose.demo.yaml` e `Caddyfile` preparam uma VM Linux com API atrás de HTTPS e MySQL sem porta publicada. Veja [o guia de implantação](../../docs/estoque%20mais/Desenvolvimento/Guia%20de%20implanta%C3%A7%C3%A3o%20da%20demonstra%C3%A7%C3%A3o%20online.md) para pré-requisitos, comandos e pendências. Docker/Compose ainda não foi exercitado neste checkout.
+
+### Dados de demonstração fictícios
+
+`apps/api/fixtures/demo-master-data.json` é um dataset sintético. Para carregá-lo, use somente schema local de desenvolvimento/demo/teste, com as migrações atuais aplicadas:
+
+```powershell
+npm run db:seed:demo -- --apply-fictitious-demo-fixture
+```
+
+O comando exige `NODE_ENV=development`, host MySQL em loopback e confirmação explícita. Insere empresa, depositantes, armazém, áreas, endereços, produtos e saldos fictícios com movimentos de abertura. É idempotente para seus próprios registros; se encontrar cadastros ou saldos conflitantes, aborta sem sobrescrevê-los. Não executá-lo em produção ou em banco de cliente. Ele não cria usuários: depois da carga, `npm run auth:bootstrap` cria o primeiro administrador da empresa em terminal interativo.
 
 ## Endpoints implementados
 
-- `GET /health/live` e `GET /health/ready`.
-- `POST /api/v1/auth/login`, `GET /api/v1/auth/session`, `POST /api/v1/auth/logout`.
-- `POST /api/v1/auth/password/change`.
-- Criar conta, redefinir senha, revogar sessões e desativar usuário em `/api/v1/auth/users/*`.
+- Saúde: `GET /health/live`, `GET /health/ready`.
+- Autenticação: login, sessão, logout, troca de senha e administração de usuários em `/api/v1/auth/*`.
+- Cadastros de leitura para recebimento: `GET /api/v1/wms/capabilities` informa as permissões operacionais; `GET /api/v1/wms/depositantes`, `/armazens`, `/produtos`, `/enderecos`.
+- Recebimento: criar/listar agendamentos, iniciar e consultar recebimento, registrar conferência e divergências, executar putaway idempotente, solicitar destinação de excesso, decidir entre marcar para entrega futura/manter segregado, concluir e consultar saldos físicos.
+- Tratativas: time de produtos registra contato e espera de retorno; conferente autorizado transcreve representante, decisão recebida, data/hora e referência de evidência. Os eventos são append-only e não alteram saldo nem liberam bloqueios.
 
-Senhas usam Argon2id; tokens aleatórios opacos são guardados apenas como hash. Limites: 30 minutos sem atividade, 12 horas absolutos e até três sessões ativas. Contas administrativas verificam `usuarios.gerenciar`. A autorização WMS por permissão/depositante (DEV-011B), integração móvel segura (DEV-012) e TLS/topologia (PLAT-04) ainda estão pendentes. Mantenha o serviço no loopback até PLAT-04.
+Comandos operacionais exigem a permissão específica; `usuarios.gerenciar` não concede permissões WMS implicitamente. O escopo por depositante é aplicado no servidor, com alcance empresarial apenas para a permissão administrativa explícita. A migração de política de produto define lote obrigatório por padrão e controles explícitos de validade/série.
 
-## Contrato e limites
+## Limites operacionais
 
-[`openapi.yaml`](openapi.yaml) descreve os endpoints de autenticação e os endpoints WMS planejados. Precisão de quantidades, regras de alocação e paginação continuam `A validar`. Contrato e typecheck não comprovam comportamento integrado ao banco.
+A API permanece online-only. O app móvel preserva somente rascunhos locais de contagem e exige envio manual idempotente após reconexão.
+
+Para demonstração em dispositivo na mesma LAN, configure a API para ouvir em `0.0.0.0`, libere a porta somente na rede local e use no app o IP do computador. Para acesso externo, publicar somente atrás de HTTPS e infraestrutura autorizada; a topologia de produção ainda não foi aprovada.

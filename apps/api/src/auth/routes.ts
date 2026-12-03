@@ -214,6 +214,7 @@ export function registerAuthRoutes(app: FastifyInstance, config: ApiConfig): voi
         await service.logout(token, request.id);
       } catch {
         request.log.warn({ requestId: request.id }, 'Falha ao encerrar sessão.');
+        return sendAuthError(reply, request.id, 503, 'AUTH_UNAVAILABLE', 'Não foi possível confirmar o encerramento da sessão.');
       }
     }
     return reply.status(204).send();

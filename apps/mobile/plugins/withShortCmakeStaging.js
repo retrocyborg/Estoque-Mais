@@ -36,6 +36,14 @@ module.exports = function withShortCmakeStaging(config) {
       gradle = gradle.replace(marker, `$1${objectPathConfig}`);
     }
 
+    if (!gradle.includes("pickFirsts += ['**/libworklets.so']")) {
+      const marker = /(packagingOptions \{\r?\n\s*jniLibs \{\r?\n)/;
+      if (!marker.test(gradle)) {
+        throw new Error('Could not find Android JNI packaging options for the Worklets native library.');
+      }
+      gradle = gradle.replace(marker, `$1                pickFirsts += ['**/libworklets.so']\n`);
+    }
+
     config.modResults.contents = gradle;
     return config;
   });
