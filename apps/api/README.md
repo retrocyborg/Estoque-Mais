@@ -38,6 +38,15 @@ npm run db:seed:demo -- --apply-fictitious-demo-fixture
 
 O comando exige `NODE_ENV=development`, host MySQL em loopback e confirmação explícita. Insere empresa, depositantes, armazém, áreas, endereços, produtos e saldos fictícios com movimentos de abertura. É idempotente para seus próprios registros; se encontrar cadastros ou saldos conflitantes, aborta sem sobrescrevê-los. Não executá-lo em produção ou em banco de cliente. Ele não cria usuários: depois da carga, `npm run auth:bootstrap` cria o primeiro administrador da empresa em terminal interativo.
 
+Para uma base local recém-preparada, também é possível criar um único perfil e usuário Supervisor para testar o aplicativo Android:
+
+```powershell
+$env:NODE_ENV='development'
+npm.cmd run auth:seed-demo-supervisor -- --create-fictitious-demo-supervisor
+```
+
+O comando só aceita host MySQL de loopback, schema com nome de desenvolvimento/teste e confirmação explícita. Exige que o fixture, as migrações e as permissões WMS estejam aplicados. Cria o usuário `supervisor.teste@demo.estoquemais.invalid`, com acesso restrito aos depositantes fictícios, e gera uma senha aleatória sem exigir troca no primeiro login. A senha é exibida uma única vez no terminal; se a conta já existir, o comando aborta sem alterar perfil ou senha. Não guarda credenciais no repositório.
+
 ## Endpoints implementados
 
 - Saúde: `GET /health/live`, `GET /health/ready`.

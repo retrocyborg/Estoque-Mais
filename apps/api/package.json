@@ -17,6 +17,7 @@
     "db:migrate:list": "node dist/db/migrate.js list",
     "db:seed:demo": "node --import tsx src/db/seed-demo.js",
     "auth:bootstrap": "node --import tsx src/auth/bootstrap-admin.ts",
+    "auth:seed-demo-supervisor": "node --import tsx src/auth/bootstrap-demo-supervisor.ts",
     "openapi:lint": "redocly lint openapi.yaml",
     "test": "node --import tsx --test test/*.test.ts",
     "start": "node dist/server.js",
